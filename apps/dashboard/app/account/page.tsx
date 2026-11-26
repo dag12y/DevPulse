@@ -108,7 +108,7 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
   return (
     <Card as="section" className="max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Two-factor authentication</h3>
+        <h2 className="section-heading">Two-factor authentication</h2>
         <Badge tone={enabled ? "success" : "neutral"}>{enabled ? "enabled" : "off"}</Badge>
       </div>
       {error && (
@@ -120,7 +120,7 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
       {enabled ? (
         confirmDisable ? (
           <form onSubmit={disable} className="space-y-3">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-muted-foreground">
               Enter your current authentication code to turn two-factor off. Until then, signing in still requires it.
             </p>
             <div className="flex flex-wrap items-end gap-2">
@@ -144,7 +144,7 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
           </form>
         ) : (
           <div className="space-y-2">
-            <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            <p className="text-sm text-muted-foreground">
               Sign-in asks for a 6-digit code from your authenticator app in addition to your password.
             </p>
             <button onClick={() => setConfirmDisable(true)} className={btnSecondary}>
@@ -154,16 +154,16 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
         )
       ) : setup ? (
         <div className="space-y-3">
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
+          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
             <li>Scan the QR code with Google Authenticator, 1Password, Authy, or any TOTP app.</li>
             <li>Enter the 6-digit code it shows to confirm.</li>
           </ol>
           <div className="flex flex-wrap items-start gap-4">
             {/* eslint-disable-next-line @next/next/no-img-element -- QR is generated server-side as a PNG; no static asset to serve. */}
-            <img src={`data:image/png;base64,${setup.qr_png_base64}`} alt="Two-factor enrollment QR code" width={168} height={168} className="rounded-lg border border-zinc-200 bg-white p-1 dark:border-zinc-700" />
+            <img src={`data:image/png;base64,${setup.qr_png_base64}`} alt="Two-factor enrollment QR code" width={168} height={168} className="rounded-lg border border-border bg-white p-1" />
             <div className="min-w-0 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Or enter this key</p>
-              <p className="break-all rounded-lg border border-zinc-200 bg-zinc-50 px-2 py-1.5 font-mono text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Or enter this key</p>
+              <p className="break-all rounded-lg border border-border bg-input px-2 py-1.5 font-mono text-xs text-foreground bg-card text-muted-foreground">
                 {setup.secret}
               </p>
             </div>
@@ -189,7 +189,7 @@ function TwoFactorCard({ enabled }: { enabled: boolean }) {
         </div>
       ) : (
         <div className="space-y-2">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted-foreground">
             Add a second step at sign-in: a rotating 6-digit code from your phone. Even if someone learns your password, they can&apos;t get in without it.
           </p>
           <button onClick={startSetup} disabled={busy} className={btnPrimary}>
@@ -256,7 +256,7 @@ function SessionsCard() {
   return (
     <Card as="section" className="max-w-3xl space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Active sessions</h3>
+        <h2 className="section-heading">Active sessions</h2>
         {others.length > 0 && (
           <button onClick={revokeOthers} disabled={busy} className={btnSecondary}>
             Sign out other sessions
@@ -270,23 +270,23 @@ function SessionsCard() {
       )}
       {loading ? (
         <div className="space-y-2" role="status" aria-label="Loading sessions">
-          <div className="h-10 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-10 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted" />
+          <div className="h-10 animate-pulse rounded-lg bg-muted" />
         </div>
       ) : sessions.length === 0 ? (
-        <p className="text-sm text-zinc-500">No active sessions found.</p>
+        <p className="text-sm text-muted-foreground">No active sessions found.</p>
       ) : (
         <ul className="space-y-2">
           {sessions.map((session) => (
-            <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 p-3 dark:border-zinc-800">
+            <li key={session.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                  <span className="truncate text-sm font-medium text-foreground">
                     {session.user_agent || "Unknown device"}
                   </span>
-                  {session.current && <Badge tone="indigo">this device</Badge>}
+                  {session.current && <Badge tone="accent">this device</Badge>}
                 </div>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-muted-foreground">
                   {session.ip && <>IP {session.ip} · </>}
                   Signed in {new Date(session.created_at).toLocaleString()}
                   {session.last_seen_at && <> · last active {new Date(session.last_seen_at).toLocaleString()}</>}
@@ -296,7 +296,7 @@ function SessionsCard() {
                 <button
                   onClick={() => revoke(session.id)}
                   disabled={busy}
-                  className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-zinc-700 dark:text-red-300 dark:hover:bg-red-950/40"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:text-red-300 dark:hover:bg-red-950/40"
                 >
                   Sign out
                 </button>
@@ -305,7 +305,7 @@ function SessionsCard() {
           ))}
         </ul>
       )}
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Signing out other sessions ends them everywhere except this device.
       </p>
     </Card>
@@ -350,9 +350,9 @@ export default function AccountPage() {
     return (
       <div className="p-6" role="status" aria-label="Loading account">
         <div className="max-w-3xl space-y-3">
-          <div className="h-7 w-40 animate-pulse rounded-lg bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-4 w-64 animate-pulse rounded bg-zinc-200 dark:bg-zinc-800" />
-          <div className="h-40 animate-pulse rounded-2xl bg-zinc-200 dark:bg-zinc-800" />
+          <div className="h-7 w-40 animate-pulse rounded-lg bg-muted" />
+          <div className="h-4 w-64 animate-pulse rounded bg-muted" />
+          <div className="h-40 animate-pulse rounded-2xl bg-muted" />
         </div>
       </div>
     );
@@ -361,9 +361,9 @@ export default function AccountPage() {
   if (!user) {
     return (
       <div className="p-6 space-y-3">
-        <h2 className="text-2xl font-bold tracking-tight text-zinc-900 dark:text-white">Account</h2>
-        <p className="text-sm text-zinc-500">
-          <Link className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400" href="/login">Sign in</Link> to manage workspaces and members.
+        <h2 className="text-2xl font-bold tracking-tight text-foreground">Account</h2>
+        <p className="text-sm text-muted-foreground">
+          <Link className="font-medium text-primary underline-offset-2 hover:underline" href="/login">Sign in</Link> to manage workspaces and members.
         </p>
       </div>
     );
@@ -459,7 +459,7 @@ export default function AccountPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <PageHeader
         title="Account"
         description={user.email}
@@ -477,8 +477,8 @@ export default function AccountPage() {
       )}
 
       <Card as="section" className="max-w-3xl space-y-3">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Workspaces</h3>
-        {workspaces.length === 0 && <p className="text-sm text-zinc-500">No workspaces yet. Create one below.</p>}
+        <h2 className="section-heading">Workspaces</h2>
+        {workspaces.length === 0 && <p className="text-sm text-muted-foreground">No workspaces yet. Create one below.</p>}
         <ul className="space-y-2">
           {workspaces.map((membership) => {
             const isSelected = membership.workspace_id === selectedWorkspaceID;
@@ -487,7 +487,7 @@ export default function AccountPage() {
             return (
               <li
                 key={membership.workspace_id}
-                className={`rounded-xl border p-3 transition ${isSelected ? "border-indigo-300 bg-indigo-50/50 dark:border-indigo-700 dark:bg-indigo-500/5" : "border-zinc-200 dark:border-zinc-800"}`}
+                className={`rounded-xl border p-3 transition ${isSelected ? "border-primary/45 bg-accent/35" : "border-border"}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
@@ -510,10 +510,10 @@ export default function AccountPage() {
                       </span>
                     ) : (
                       <span className="flex items-center gap-2">
-                        <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
+                        <span className="truncate font-medium text-foreground">
                           {membership.workspace_name}
                         </span>
-                        <Badge tone={membership.role === "owner" ? "indigo" : "neutral"}>{membership.role}</Badge>
+                        <Badge tone={membership.role === "owner" ? "accent" : "neutral"}>{membership.role}</Badge>
                         {isSelected && <Badge tone="success">current</Badge>}
                       </span>
                     )}
@@ -573,17 +573,17 @@ export default function AccountPage() {
       </Card>
 
       <Card as="section" className="max-w-3xl space-y-3">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Members</h3>
+        <h2 className="section-heading">Members</h2>
         {membersError ? (
           <p role="alert" className="text-sm text-red-600 dark:text-red-400">
             {membersError} <button className="underline" onClick={reloadMembers}>Retry</button>
           </p>
         ) : members.length === 0 ? (
-          <p className="text-sm text-zinc-500">No members listed yet.</p>
+          <p className="text-sm text-muted-foreground">No members listed yet.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-zinc-200 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+              <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 <th className="pb-2">Email</th>
                 <th className="pb-2">Role</th>
                 <th className="pb-2 text-right">Actions</th>
@@ -591,15 +591,15 @@ export default function AccountPage() {
             </thead>
             <tbody>
               {members.map((member) => (
-                <tr key={member.user_id} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/50">
-                  <td className="py-2.5 text-zinc-800 dark:text-zinc-200">{member.email}</td>
+                <tr key={member.user_id} className="border-b border-border last:border-0">
+                  <td className="py-2.5 text-foreground">{member.email}</td>
                   <td className="py-2.5">
                     {canManage ? (
                       <select
                         aria-label={`Role for ${member.email}`}
                         value={member.role}
                         onChange={(e) => changeRole(member.user_id, e.target.value)}
-                        className="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900"
+                        className="rounded-lg border border-border bg-card px-2 py-1.5 text-sm"
                       >
                         <option value="owner">owner</option>
                         <option value="admin">admin</option>
@@ -611,7 +611,7 @@ export default function AccountPage() {
                   </td>
                   <td className="py-2.5 text-right">
                     {(canManage || member.user_id === user.id) && (
-                      <button onClick={() => remove(member.user_id)} className="rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                      <button onClick={() => remove(member.user_id)} className="rounded-lg border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary">
                         {member.user_id === user.id ? "Leave" : "Remove"}
                       </button>
                     )}
@@ -649,7 +649,7 @@ export default function AccountPage() {
             </button>
           </form>
         )}
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-muted-foreground">
           Invites only work for registered emails. The last owner cannot be demoted or removed.
         </p>
       </Card>

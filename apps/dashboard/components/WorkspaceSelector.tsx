@@ -3,57 +3,30 @@
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
 
-const selectClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-xs outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
-
 export default function WorkspaceSelector() {
   const { user, workspaces, selectedWorkspaceID, selectWorkspace, loading, usingEnvKey } = useAuth();
 
-  if (loading) {
+  if (!user || workspaces.length === 0) {
     return (
-      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-        Loading…
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-700">
-        {usingEnvKey ? (
-          <>API key mode</>
-        ) : (
-          <>
-            Not signed in — <Link className="font-medium text-indigo-600 underline underline-offset-2 dark:text-indigo-400" href="/login">Sign in</Link>
-          </>
-        )}
-      </div>
-    );
-  }
-
-  if (workspaces.length === 0) {
-    return (
-      <div className="rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm text-zinc-500 dark:border-zinc-700">
-        No workspaces
+      <div className="context-control min-h-9 text-xs font-bold text-muted-foreground">
+        {loading ? "Loading workspace…" : usingEnvKey ? "API key workspace" : user ? "No workspace" : <Link className="text-primary underline" href="/login">Sign in</Link>}
       </div>
     );
   }
 
   return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-        Workspace
+    <label className="context-control">
+      <span className="sr-only">Workspace</span>
+      <span aria-hidden="true" className="grid size-5 shrink-0 place-items-center rounded-sm bg-secondary text-[10px] font-extrabold text-primary">
+        {workspaces.find((membership) => membership.workspace_id === selectedWorkspaceID)?.workspace_name.slice(0, 1).toUpperCase() ?? "W"}
       </span>
       <select
         aria-label="Select workspace"
         value={selectedWorkspaceID ?? ""}
-        onChange={(e) => selectWorkspace(e.target.value)}
-        className={selectClass}
+        onChange={(event) => selectWorkspace(event.target.value)}
       >
         {workspaces.map((membership) => (
-          <option key={membership.workspace_id} value={membership.workspace_id}>
-            {membership.workspace_name} · {membership.role}
-          </option>
+          <option key={membership.workspace_id} value={membership.workspace_id}>{membership.workspace_name}</option>
         ))}
       </select>
     </label>

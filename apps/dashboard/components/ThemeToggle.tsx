@@ -41,7 +41,7 @@ export default function ThemeToggle() {
     <div
       role="group"
       aria-label="Theme"
-      className="flex gap-1 rounded-md border border-zinc-300 p-1 dark:border-zinc-700"
+      className="flex shrink-0 gap-0.5 rounded-lg border border-border bg-input p-0.5"
     >
       {OPTIONS.map((option) => {
         const active = theme === option.value;
@@ -53,14 +53,11 @@ export default function ThemeToggle() {
             aria-pressed={active}
             aria-label={`${option.label} theme`}
             title={option.label}
-            className={`flex flex-1 items-center justify-center gap-1 rounded px-2 py-1 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 ${
-              active
-                ? "bg-zinc-200 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100"
-                : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
+            className={`grid size-7 place-items-center rounded-md transition-colors ${
+              active ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-secondary hover:text-foreground"
             }`}
           >
             {option.icon}
-            <span className="hidden sm:inline">{option.label}</span>
           </button>
         );
       })}

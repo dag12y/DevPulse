@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { getTrackingStatus } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
+import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
 
@@ -40,7 +41,7 @@ function TrackingStatus({ trackingId }: { trackingId: string }) {
   }, [trackingId]);
 
   return (
-    <p role="status" className="mt-2 text-zinc-700 dark:text-zinc-300">
+    <p role="status" className="mt-4 rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
       {status === "checking" && "Checking for page views."}
       {status === "waiting" && "Waiting for a page view. Open your site with the tracker installed."}
       {status === "received" && "Page view received. Tracking is working for this project."}
@@ -100,103 +101,69 @@ export default function InstallPage() {
   };
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <PageHeader
         title="Install tracker"
-        description={`Add one script tag. Events go to ${INGEST_URL}/v1/analytics/events. The tracking ID is public — reads stay behind your API key.`}
+        description="Add the tracker to your site and confirm it receives a page view."
+        actions={projects.length > 1 ? (
+          <label className="context-control">
+            <span className="sr-only">Project for this snippet</span>
+            <select aria-label="Select project for install snippet" value={trackingId} onChange={(event) => selectProject(event.target.value)}>
+              {projects.map((project) => (
+                <option key={project.tracking_id} value={project.tracking_id}>{project.name}</option>
+              ))}
+            </select>
+          </label>
+        ) : undefined}
       />
 
-      {projects.length > 1 && (
-        <label className="block max-w-md">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
-            Project for this snippet
-          </span>
-          <select
-            aria-label="Select project for install snippet"
-            value={trackingId}
-            onChange={(e) => selectProject(e.target.value)}
-            className="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-xs outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900"
-          >
-            {projects.map((project) => (
-              <option key={project.tracking_id} value={project.tracking_id}>
-                {project.name} · {project.tracking_id}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-
-      <Card>
-        <div className="flex items-center justify-between gap-3">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-white">Script tag</h3>
-          <button
-            onClick={copy}
-            className="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-            aria-live="polite"
-          >
-            {copied ? "Copied!" : "Copy"}
-          </button>
-        </div>
-        <pre className="mt-3 overflow-x-auto rounded-xl bg-zinc-950 p-4 font-mono text-xs text-zinc-100">
-          {snippet}
-        </pre>
-        {selectedProject && (
-          <p className="mt-2 text-xs text-zinc-500">
-            Allowed domains: {selectedProject.allowed_domains.join(", ") || "all"} · Timezone:{" "}
-            {selectedProject.timezone} · Retention: {selectedProject.retention_days} days
-          </p>
-        )}
-      </Card>
-
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="text-sm">
-          <h3 className="font-semibold text-zinc-900 dark:text-white">Plain HTML</h3>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-            Paste the tag before <code>&lt;/body&gt;</code>. Page views and SPA navigation are
-            tracked automatically.
-          </p>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <Card as="section">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="section-heading">Script tag</h2>
+            <Button type="button" variant="outline" size="sm" fullWidth={false} onClick={copy} aria-live="polite">
+              {copied ? "Copied!" : "Copy"}
+            </Button>
+          </div>
+          <p className="mt-2 text-sm text-muted-foreground">Paste the tag before <code>&lt;/body&gt;</code> on pages you want to track.</p>
+          <pre className="mt-4 overflow-x-auto rounded-xl bg-rail p-4 font-mono text-xs leading-6 text-rail-text">{snippet}</pre>
+          {selectedProject && (
+            <p className="mt-3 break-words text-xs text-muted-foreground">
+              Allowed domains: {selectedProject.allowed_domains.join(", ") || "All domains"}
+            </p>
+          )}
         </Card>
-        <Card className="text-sm">
-          <h3 className="font-semibold text-zinc-900 dark:text-white">Next.js / React SPA</h3>
-          <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-            Add the tag in <code>app/layout.tsx</code> with <code>next/script</code>, or include it
-            once in your root component. Route changes via <code>pushState</code>/
-            <code>replaceState</code>/<code>popstate</code> each send one page view.
-          </p>
-          <pre className="mt-3 overflow-x-auto rounded-xl bg-zinc-950 p-3 font-mono text-xs text-zinc-100">
-            {nextSnippet}
-          </pre>
+
+        <Card as="section">
+          <h2 className="section-heading">Verify installation</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Open a page on your site after publishing the snippet.</p>
+          {selectedProject ? (
+            <TrackingStatus key={selectedProject.tracking_id} trackingId={selectedProject.tracking_id} />
+          ) : (
+            <p className="mt-4 text-sm"><Link href="/projects" className="font-bold text-primary underline">Create a project</Link> to check for page views.</p>
+          )}
+          <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
+            <Link className="font-bold text-primary underline-offset-2 hover:underline" href="/realtime">Open Real-time</Link>
+            <Link className="font-bold text-primary underline-offset-2 hover:underline" href="/">Open Overview</Link>
+          </div>
         </Card>
       </div>
 
-      <Card className="text-sm">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Production bundle</h3>
-        <p className="mt-1 text-zinc-600 dark:text-zinc-400">
-          Served by the API with a 10&nbsp;KB gzip budget. Prefer the immutable versioned file:{" "}
-          <code className="font-mono text-xs">{versionedTrackerUrl}</code> (
-          <code>Cache-Control: immutable</code>). Events report{" "}
-          <code>sdk_version</code> and retry failed sends twice with backoff, then fail silently.
+      <Card as="section">
+        <h2 className="section-heading">Next.js or a React SPA</h2>
+        <p className="mt-2 text-sm leading-6 text-muted-foreground">
+          In Next.js, use <code>next/script</code> in your root layout. In other React apps, include the tracker once in your root component.
+          The tracker records client-side navigation automatically.
         </p>
+        <pre className="mt-4 overflow-x-auto rounded-xl bg-rail p-4 font-mono text-xs leading-6 text-rail-text">{nextSnippet}</pre>
       </Card>
 
-      <Card className="text-sm">
-        <h3 className="font-semibold text-zinc-900 dark:text-white">Verify</h3>
-        {selectedProject ? (
-          <TrackingStatus key={selectedProject.tracking_id} trackingId={selectedProject.tracking_id} />
-        ) : (
-          <p className="mt-2"><Link href="/projects" className="text-primary underline">Create a project</Link> to check for page views.</p>
-        )}
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
-          <li>Deploy the tag to a domain in this project&apos;s allowed domains.</li>
-          <li>Visit the site, then open Real-time — you should appear within seconds.</li>
-          <li>If the API is down, the site keeps working; events fail silently with bounded retries.</li>
-        </ol>
-        <p className="mt-3">
-          <Link className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400" href="/realtime">Open Real-time</Link>
-          {" · "}
-          <Link className="font-medium text-indigo-600 underline-offset-2 hover:underline dark:text-indigo-400" href="/">Open Overview</Link>
+      <details className="rounded-2xl border border-border bg-card p-4 text-sm">
+        <summary className="cursor-pointer font-bold text-foreground">Versioned production bundle</summary>
+        <p className="mt-3 break-all leading-6 text-muted-foreground">
+          Use <code className="font-mono text-xs">{versionedTrackerUrl}</code> for immutable caching.
         </p>
-      </Card>
+      </details>
     </div>
   );
 }

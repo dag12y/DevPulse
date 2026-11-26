@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
-type BadgeTone = "neutral" | "success" | "indigo" | "danger";
+type BadgeTone = "neutral" | "success" | "accent" | "danger";
 
 const tones: Record<BadgeTone, string> = {
-  neutral: "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400",
+  neutral: "bg-secondary text-muted-foreground bg-secondary text-muted-foreground",
   success: "bg-emerald-50 text-emerald-700 ring-emerald-600/20 dark:bg-emerald-500/10 dark:text-emerald-300",
-  indigo: "bg-indigo-50 text-indigo-700 ring-indigo-600/20 dark:bg-indigo-500/10 dark:text-indigo-300",
+  accent: "bg-accent text-accent-foreground ring-ring/25",
   danger: "bg-red-50 text-red-700 ring-red-600/20 dark:bg-red-500/10 dark:text-red-300",
 };
 

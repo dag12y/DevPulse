@@ -1,191 +1,162 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { TrafficData } from "@/lib/api";
 import Card from "@/components/ui/Card";
 
-type Metric = "views" | "visitors";
+const metrics = {
+  page_views: { label: "Page views", color: "var(--chart-views)" },
+  visitors: { label: "Visitors", color: "var(--chart-visitors)" },
+} as const;
 
-const METRICS: { key: Metric; label: string; color: string }[] = [
-  { key: "views", label: "Views", color: "bg-indigo-500" },
-  { key: "visitors", label: "Visitors", color: "bg-emerald-500" },
-];
+type Metric = keyof typeof metrics;
+const metricKeys = ["page_views", "visitors"] as const;
+const axisNumber = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const axisDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
 
-function compact(value: number): string {
-  if (value >= 1000) {
-    const short = value / 1000;
-    return `${short >= 100 ? Math.round(short) : short.toFixed(1).replace(/\.0$/, "")}k`;
-  }
-  return String(value);
-}
-
-// niceCeil rounds the axis ceiling up to a 1/2/2.5/5/10 step so gridline
-// labels stay round regardless of the data peak.
 function niceCeil(value: number): number {
   if (value <= 4) return 4;
   const magnitude = 10 ** Math.floor(Math.log10(value));
-  const scaled = value / magnitude;
-  const step = scaled <= 1 ? 1 : scaled <= 2 ? 2 : scaled <= 2.5 ? 2.5 : scaled <= 5 ? 5 : 10;
+  const step = [1, 2, 2.5, 5, 10].find((candidate) => value <= candidate * magnitude) ?? 10;
   return step * magnitude;
 }
 
-// sampleTicks picks up to maxTicks evenly spread indexes so x-axis labels
-// stay readable from 1 to 365 days.
-function sampleTicks(length: number, maxTicks: number): number[] {
-  if (length === 0) return [];
-  if (length === 1) return [0];
-  const count = Math.min(maxTicks, length);
-  const ticks: number[] = [];
-  for (let i = 0; i < count; i += 1) {
-    ticks.push(Math.round((i * (length - 1)) / (count - 1)));
-  }
-  return [...new Set(ticks)];
+function formatDate(value: string): string {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : axisDate.format(date);
 }
 
-export default function TrafficChart({
-  data,
-  days,
-  tall = false,
-}: {
-  data: TrafficData[];
-  days: number;
-  tall?: boolean;
-}) {
-  const [metric, setMetric] = useState<Metric>("views");
-  const valueOf =
-    metric === "views"
-      ? (point: TrafficData) => point.page_views
-      : (point: TrafficData) => point.visitors;
+function ticksFor(length: number): number[] {
+  const count = Math.min(5, length);
+  if (count <= 1) return [0];
+  return Array.from({ length: count }, (_, index) => Math.round(index * (length - 1) / (count - 1)));
+}
+
+export default function TrafficChart({ data, days, tall = false }: { data: TrafficData[]; days: number; tall?: boolean }) {
+  const [metric, setMetric] = useState<Metric>("page_views");
+  const [position, setPosition] = useState<number | null>(null);
+  const fillId = useId();
+  const active = metrics[metric];
 
   if (data.length === 0) {
     return (
-      <Card className="p-5">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          Traffic <span className="font-normal text-zinc-500">({days} days)</span>
-        </h3>
-        <p className="mt-4 text-sm text-zinc-500">No traffic in this range yet.</p>
+      <Card as="figure" className="min-h-[18rem]">
+        <h2 className="section-heading">Traffic trend</h2>
+        <p className="mt-3 text-sm text-muted-foreground">No traffic in this range yet.</p>
       </Card>
     );
   }
 
-  const peak = Math.max(...data.map(valueOf), 0);
+  const last = data.length - 1;
+  const peak = Math.max(...data.map((point) => point[metric]), 0);
   const ceiling = niceCeil(peak);
-  const active = METRICS.find((option) => option.key === metric) ?? METRICS[0];
-  const ticks = sampleTicks(data.length, 6);
-  const plotHeight = tall ? "h-56" : "h-40";
+  const xAt = (index: number) => last === 0 ? 50 : index / last * 100;
+  const yAt = (index: number) => 100 - (data[index][metric] / ceiling) * 100;
+  const index = Math.min(position ?? last, last);
+  const point = data[index];
+  const x = xAt(index);
+  const y = yAt(index);
+  const coordinates = data.map((_, i) => `${xAt(i)},${yAt(i)}`);
+  const line = last === 0 ? `M 0,${y} L 100,${y}` : `M ${coordinates.join(" L ")}`;
+  const detail = `${point.date} · ${point[metric].toLocaleString()} ${active.label.toLowerCase()}`;
+
+  const inspect = (event: PointerEvent<HTMLDivElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    const fraction = Math.max(0, Math.min(1, (event.clientX - left) / width));
+    setPosition(Math.round(fraction * last));
+  };
+
+  const step = (event: KeyboardEvent<HTMLDivElement>) => {
+    let next: number;
+    switch (event.key) {
+      case "ArrowRight":
+      case "ArrowUp":
+        next = index + 1;
+        break;
+      case "ArrowLeft":
+      case "ArrowDown":
+        next = index - 1;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = last;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    setPosition(Math.max(0, Math.min(last, next)));
+  };
 
   return (
-    <Card as="figure" className="p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
-          Traffic <span className="font-normal text-zinc-500">({days} days)</span>
-        </h3>
-        <div
-          role="group"
-          aria-label="Chart metric"
-          className="flex gap-1 rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 dark:border-zinc-700 dark:bg-zinc-800/60"
-        >
-          {METRICS.map((option) => {
-            const selected = metric === option.key;
-            return (
-              <button
-                key={option.key}
-                type="button"
-                onClick={() => setMetric(option.key)}
-                aria-pressed={selected}
-                className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 ${
-                  selected
-                    ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-white"
-                    : "text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200"
-                }`}
-              >
-                <span aria-hidden="true" className={`h-2 w-2 rounded-full ${option.color}`} />
-                {option.label}
-              </button>
-            );
-          })}
+    <Card as="figure" className="min-w-0">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div>
+          <h2 className="section-heading">Traffic trend</h2>
+          <p className="mt-0.5 text-sm text-muted-foreground">Activity across {days} {days === 1 ? "day" : "days"}</p>
         </div>
-      </div>
-
-      <div className="mt-4 overflow-x-auto pb-1">
-        <div style={{ minWidth: Math.max(480, data.length * 5) }}>
-          <div className="flex gap-3">
-            <div aria-hidden="true" className={`relative w-10 shrink-0 ${plotHeight}`}>
-              {[1, 0.75, 0.5, 0.25].map((fraction) => (
-                <span
-                  key={fraction}
-                  style={{ bottom: `${fraction * 100}%` }}
-                  className="absolute right-1 -translate-y-1/2 text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500"
-                >
-                  {compact(ceiling * fraction)}
-                </span>
-              ))}
-              <span className="absolute bottom-0 right-1 translate-y-1/2 text-[11px] tabular-nums text-zinc-400 dark:text-zinc-500">
-                0
-              </span>
-            </div>
-
-            <div
-              role="img"
-              aria-label={`${metric} per day over ${days} days, peak ${peak.toLocaleString()}`}
-              className={`relative flex-1 ${plotHeight}`}
+        <div role="group" aria-label="Chart metric" className="flex rounded-lg bg-secondary p-0.5">
+          {metricKeys.map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={metric === key}
+              onClick={() => setMetric(key)}
+              className={`rounded-md px-2.5 py-1.5 text-xs font-extrabold transition-colors ${
+                metric === key ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              <div aria-hidden="true" className="absolute inset-0">
-                {[0.25, 0.5, 0.75, 1].map((fraction) => (
-                  <div
-                    key={fraction}
-                    style={{ bottom: `${fraction * 100}%` }}
-                    className="absolute inset-x-0 border-t border-zinc-100 dark:border-zinc-800/70"
-                  />
-                ))}
-                <div className="absolute inset-x-0 bottom-0 border-t border-zinc-200 dark:border-zinc-700" />
-              </div>
-              <div className="relative flex h-full items-end gap-1">
-                {data.map((point) => {
-                  const value = valueOf(point);
-                  const tooltip = `${point.date}: ${point.page_views.toLocaleString()} views, ${point.visitors.toLocaleString()} visitors`;
-                  return (
-                    <div
-                      key={point.date}
-                      className="group relative flex min-w-px flex-1 flex-col justify-end self-stretch"
-                    >
-                      <div
-                        tabIndex={0}
-                        aria-label={tooltip}
-                        title={tooltip}
-                        style={{ height: value > 0 ? `${Math.max((value / ceiling) * 100, 2)}%` : "0%" }}
-                        className={`w-full rounded-t-md focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 ${active.color}`}
-                      />
-                      <span
-                        role="tooltip"
-                        className="pointer-events-none absolute -top-1 left-1/2 z-10 hidden -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-md bg-zinc-900 px-2 py-1 text-xs text-white group-hover:block group-focus-within:block"
-                      >
-                        {tooltip}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div aria-hidden="true" className="mt-2 flex justify-between gap-2 pl-[3.25rem] text-[11px] text-zinc-500">
-            {ticks.map((index) => (
-              <span key={data[index].date} className="truncate">
-                {data[index].date}
-              </span>
-            ))}
-          </div>
+              {metrics[key].label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <figcaption className="mt-3 flex items-center gap-4 border-t border-zinc-100 pt-3 text-xs text-zinc-500 dark:border-zinc-800">
-        {METRICS.map((option) => (
-          <span key={option.key} className="inline-flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-2 w-2 rounded-full ${option.color}`} />
-            {option.label}
-          </span>
-        ))}
+      <div className="mt-7 grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2 gap-y-2">
+        <div aria-hidden="true" className="flex flex-col justify-between text-right text-[10px] font-bold text-muted-foreground tabular-nums">
+          {[1, 0.75, 0.5, 0.25, 0].map((fraction) => <span key={fraction}>{axisNumber.format(fraction * ceiling)}</span>)}
+        </div>
+        <div
+          role="slider"
+          aria-label="Inspect traffic by date"
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={index}
+          aria-valuetext={detail}
+          tabIndex={0}
+          onPointerMove={inspect}
+          onPointerDown={inspect}
+          onPointerLeave={() => setPosition(null)}
+          onKeyDown={step}
+          className={`relative cursor-crosshair rounded-sm border-b border-border ${tall ? "h-52 sm:h-64" : "h-44 sm:h-56"}`}
+        >
+          {[0, 25, 50, 75].map((top) => (
+            <div key={top} aria-hidden="true" className="absolute inset-x-0 border-t border-dashed border-border" style={{ top: `${top}%` }} />
+          ))}
+          <svg aria-hidden="true" className="absolute inset-0 size-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id={fillId} x2="0" y2="1">
+                <stop offset="0%" stopColor={active.color} stopOpacity={0.29} />
+                <stop offset="100%" stopColor={active.color} stopOpacity={0.025} />
+              </linearGradient>
+            </defs>
+            <path d={`${line} L 100,100 L 0,100 Z`} fill={`url(#${fillId})`} />
+            <path d={line} fill="none" stroke={active.color} strokeWidth="2.25" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          </svg>
+          {position !== null && (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px border-l border-dashed border-primary/50" style={{ left: `${x}%` }}>
+              <span className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-card" style={{ top: `${y}%`, background: active.color }} />
+            </div>
+          )}
+        </div>
+        <div aria-hidden="true" className="col-start-2 flex justify-between gap-1 text-[10px] font-bold text-muted-foreground sm:text-xs">
+          {ticksFor(data.length).map((tick) => <span key={tick}>{formatDate(data[tick].date)}</span>)}
+        </div>
+      </div>
+      <figcaption className="mt-5 border-t border-border pt-3 text-xs font-semibold text-muted-foreground tabular-nums">
+        {detail}
       </figcaption>
     </Card>
   );

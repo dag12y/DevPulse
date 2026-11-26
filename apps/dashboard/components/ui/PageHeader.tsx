@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
-export default function PageHeader({ title, description, actions }: { title: string; description?: string; actions?: ReactNode }) {
+export default function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl dark:text-white">{title}</h2>
-        {description && <p className="mt-1 text-sm text-zinc-500 dark:text-zinc-400">{description}</p>}
+    <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 pb-2">
+      <div className="min-w-0 space-y-2">
+        <h1 className="text-[clamp(2rem,4vw,3.35rem)] leading-[1.04] font-extrabold tracking-[-0.07em] text-foreground">{title}</h1>
+        {description && <p className="text-sm leading-6 font-medium text-muted-foreground">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
+      {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+    </header>
   );
 }

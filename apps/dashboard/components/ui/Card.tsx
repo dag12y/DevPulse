@@ -25,7 +25,7 @@ export default function Card({
   children,
   className = "",
   as = "div",
-  shadow = "md",
+  shadow = "none",
   border = "default",
   ...rest
 }: CardProps) {
@@ -35,7 +35,7 @@ export default function Card({
 
   return (
     <Tag
-      className={`${borderClass} rounded-xl bg-card p-6 shadow-sm ${shadowClass} ${className}`}
+      className={`${borderClass} min-w-0 rounded-2xl border-border bg-card p-4 sm:p-5 ${shadowClass} ${className}`}
       {...rest}
     >
       {children}

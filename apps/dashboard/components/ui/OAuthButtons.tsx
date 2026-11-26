@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { getOAuthProviders, oauthStartPath } from "@/lib/api";
 
 const buttonClass =
-  "inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800";
+  "inline-flex w-full items-center justify-center gap-2.5 rounded-lg border border-border bg-card px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-secondary";
 
 function GitHubIcon() {
   return (
@@ -54,10 +54,10 @@ export default function OAuthButtons({ next }: { next?: string }) {
     <div className="mt-6">
       <div className="relative" aria-hidden="true">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+          <div className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center text-xs">
-          <span className="bg-white px-2 text-zinc-400 dark:bg-zinc-900 dark:text-zinc-500">or continue with</span>
+          <span className="bg-background px-2 text-muted-foreground">or continue with</span>
         </div>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">

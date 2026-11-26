@@ -40,7 +40,7 @@ export default function ForgotPasswordPage() {
   const footer = (
     <>
       Remembered it?{" "}
-      <Link className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" href="/login">
+      <Link className="font-semibold text-primary hover:text-primary" href="/login">
         Sign in
       </Link>
     </>
@@ -52,12 +52,12 @@ export default function ForgotPasswordPage() {
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
           We sent a password reset link to <span className="font-semibold">{sentTo}</span>. Open it within the hour to choose a new password.
         </div>
-        <p className="mt-4 text-xs leading-5 text-zinc-400 dark:text-zinc-500">
+        <p className="mt-4 text-xs leading-5 text-muted-foreground">
           Didn&apos;t get it? Check spam, verify the address, or request another link. For security, we don&apos;t reveal whether an email is registered.
         </p>
         <Link
           href="/forgot-password"
-          className="mt-4 inline-block text-sm font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400"
+          className="mt-4 inline-block text-sm font-semibold text-primary hover:text-primary"
         >
           Send another link
         </Link>
@@ -86,7 +86,7 @@ export default function ForgotPasswordPage() {
         )}
         <Button loading={busy}>{busy ? "Sending..." : "Send reset link"}</Button>
       </form>
-      <p className="mt-4 text-xs leading-5 text-zinc-400 dark:text-zinc-500">The link expires in 1 hour and can only be used once.</p>
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">The link expires in 1 hour and can only be used once.</p>
     </AuthShell>
   );
 }

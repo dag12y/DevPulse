@@ -52,7 +52,7 @@ function ResetPasswordContent() {
   const footer = (
     <>
       Need a new link?{" "}
-      <Link className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" href="/forgot-password">
+      <Link className="font-semibold text-primary hover:text-primary" href="/forgot-password">
         Reset password
       </Link>
     </>
@@ -66,7 +66,7 @@ function ResetPasswordContent() {
         </p>
         <Link
           href="/forgot-password"
-          className="mt-4 inline-block w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-center text-sm font-semibold text-white shadow-sm shadow-indigo-600/25 hover:bg-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+          className="mt-4 inline-block w-full rounded-lg bg-primary px-4 py-2.5 text-center text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 hover:bg-primary hover:bg-primary/85"
         >
           Request a new link
         </Link>

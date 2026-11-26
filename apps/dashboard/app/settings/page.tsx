@@ -11,7 +11,7 @@ import Card from "@/components/ui/Card";
 const RETENTION_OPTIONS = [30, 90, 180, 365];
 
 const inputClass =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 shadow-xs outline-none transition placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500";
+  "w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-ring disabled:cursor-not-allowed disabled:opacity-60";
 
 function SectionCard({
   title,
@@ -23,10 +23,10 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <Card as="section" className={`max-w-xl space-y-4 ${danger ? "border-red-200 dark:border-red-900/60" : ""}`}>
-      <h3 className={`font-semibold ${danger ? "text-red-700 dark:text-red-300" : "text-zinc-900 dark:text-white"}`}>
+    <Card as="section" className={`space-y-4 ${danger ? "border-destructive/35" : ""}`}>
+      <h2 className={`section-heading ${danger ? "text-destructive" : ""}`}>
         {title}
-      </h3>
+      </h2>
       {children}
     </Card>
   );
@@ -46,24 +46,26 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Settings" showDateRange={false} />
       {selectedProject && (
-        <>
+        <div className="grid max-w-6xl items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <GeneralSettings
             key={`general-${selectedProject.id}`}
             project={selectedProject}
             canEdit={canEdit}
             onSaved={refresh}
           />
-          <TrackingDetails key={`tracking-${selectedProject.id}`} project={selectedProject} />
-          <DangerZone
-            key={`danger-${selectedProject.id}`}
-            project={selectedProject}
-            canEdit={canEdit}
-            onDeleted={refresh}
-          />
-        </>
+          <div className="space-y-4">
+            <TrackingDetails key={`tracking-${selectedProject.id}`} project={selectedProject} />
+            <DangerZone
+              key={`danger-${selectedProject.id}`}
+              project={selectedProject}
+              canEdit={canEdit}
+              onDeleted={refresh}
+            />
+          </div>
+        </div>
       )}
     </div>
   );
@@ -86,23 +88,23 @@ function TrackingDetails({ project }: { project: Project }) {
     <SectionCard title="Tracking">
       <div className="space-y-2 text-sm">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-zinc-500 dark:text-zinc-400">Tracking ID:</span>
-          <code className="rounded-md bg-zinc-100 px-2 py-0.5 font-mono text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+          <span className="text-muted-foreground">Tracking ID:</span>
+          <code className="rounded-md bg-secondary px-2 py-0.5 font-mono text-foreground">
             {project.tracking_id}
           </code>
           <button
             type="button"
             onClick={copyTrackingID}
-            className="rounded-lg border border-zinc-300 px-2 py-1 text-xs font-medium hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:hover:bg-zinc-800"
+            className="rounded-lg border border-border px-2 py-1 text-xs font-medium hover:bg-input focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover:bg-secondary"
           >
             {copied ? "Copied!" : "Copy"}
           </button>
         </div>
-        <p className="text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted-foreground">
           Enabled: {project.enabled ? "yes" : "no"} · Timezone: {project.timezone} · Retention:{" "}
           {project.retention_days} days
         </p>
-        <p className="text-zinc-500 dark:text-zinc-400">
+        <p className="text-muted-foreground">
           Domains: {project.allowed_domains.join(", ") || "All domains"}
         </p>
       </div>
@@ -175,7 +177,7 @@ function GeneralSettings({
     <SectionCard title="General">
       <form onSubmit={submit} className="space-y-4">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Name
           </span>
           <input
@@ -189,7 +191,7 @@ function GeneralSettings({
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Allowed domains <span className="normal-case font-normal">(comma-separated)</span>
           </span>
           <input
@@ -203,7 +205,7 @@ function GeneralSettings({
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block">
-            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Timezone
             </span>
             <input
@@ -214,7 +216,7 @@ function GeneralSettings({
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+            <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Retention
             </span>
             <select
@@ -233,18 +235,18 @@ function GeneralSettings({
           </label>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+        <label className="flex items-center gap-2 text-sm text-foreground">
           <input
             type="checkbox"
             checked={enabled}
             disabled={!canEdit || saving}
             onChange={(e) => setEnabled(e.target.checked)}
-            className="h-4 w-4 rounded border-zinc-300 accent-indigo-600 dark:border-zinc-700"
+            className="h-4 w-4 rounded border-border accent-primary"
           />
           Accept events for this project
         </label>
         {!enabled && (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Disabled: the tracking script is rejected until this is re-enabled.
           </p>
         )}
@@ -260,7 +262,7 @@ function GeneralSettings({
           </p>
         )}
         {!canEdit && (
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-muted-foreground">
             Viewers have read-only access. Ask an owner or admin to make changes.
           </p>
         )}
@@ -269,11 +271,11 @@ function GeneralSettings({
           <button
             type="submit"
             disabled={!canEdit || saving || !dirty || !name.trim()}
-            className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-indigo-600/25 hover:bg-indigo-500 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm shadow-primary/15 hover:bg-primary/85 disabled:opacity-50"
           >
             {saving ? "Saving..." : "Save changes"}
           </button>
-          <button type="button" onClick={reset} disabled={!dirty || saving} className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
+          <button type="button" onClick={reset} disabled={!dirty || saving} className="rounded-lg border border-border px-3 py-2 text-sm font-medium hover:bg-input disabled:opacity-50 hover:bg-secondary">
             Reset
           </button>
         </div>
@@ -314,12 +316,12 @@ function DangerZone({
 
   return (
     <SectionCard title="Danger zone" danger>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted-foreground">
         Deleting this project permanently removes its visitors, sessions, and page views. The
         tracking ID stops working immediately. This cannot be undone.
       </p>
       <label className="block">
-        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Type <span className="normal-case font-mono">{project.name}</span> to confirm
         </span>
         <input
@@ -343,7 +345,7 @@ function DangerZone({
       >
         {deleting ? "Deleting..." : "Delete project"}
       </button>
-      {!canEdit && <p className="text-xs text-zinc-500">Viewers cannot delete projects.</p>}
+      {!canEdit && <p className="text-xs text-muted-foreground">Viewers cannot delete projects.</p>}
     </SectionCard>
   );
 }

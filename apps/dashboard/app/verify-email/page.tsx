@@ -60,7 +60,7 @@ function VerifyEmailContent() {
   const signInFooter = (
     <>
       Already verified?{" "}
-      <Link className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" href={loginHref}>
+      <Link className="font-semibold text-primary hover:text-primary" href={loginHref}>
         Sign in
       </Link>
     </>
@@ -69,8 +69,8 @@ function VerifyEmailContent() {
   if (phase === "checking") {
     return (
       <AuthShell title="Verifying your email" subtitle="Hang tight while we check your link." footer={signInFooter}>
-        <div className="flex items-center gap-3 py-6 text-sm text-zinc-500 dark:text-zinc-400" role="status">
-          <Spinner className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+        <div className="flex items-center gap-3 py-6 text-sm text-muted-foreground" role="status">
+          <Spinner className="h-5 w-5 text-primary" />
           Checking your verification link…
         </div>
       </AuthShell>
@@ -134,7 +134,7 @@ function VerifyEmailContent() {
           <Button loading={resendState === "sending"}>{resendState === "sending" ? "Sending..." : "Resend verification email"}</Button>
         </form>
       )}
-      <p className="mt-4 text-xs leading-5 text-zinc-400 dark:text-zinc-500">
+      <p className="mt-4 text-xs leading-5 text-muted-foreground">
         The link expires in 24 hours. Don&apos;t see it? Check spam, or make sure the address above is correct.
       </p>
     </AuthShell>

@@ -2,10 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
-import ProjectSelector from "@/components/ProjectSelector";
+import { useRef, type ReactNode } from "react";
 import ThemeToggle from "@/components/ThemeToggle";
-import WorkspaceSelector from "@/components/WorkspaceSelector";
 import Logo from "@/components/ui/Logo";
 import { useAuth } from "@/lib/auth-context";
 
@@ -112,121 +110,128 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
   },
 ];
 
+const navGroups = [
+  { label: "Reports", items: navItems.slice(0, 7) },
+  { label: "Workspace", items: navItems.slice(7) },
+];
+
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
   return (
-    <nav aria-label="Analytics reports" className="space-y-1 flex-1">
-      {navItems.map((item) => {
-        const isActive = pathname === item.href;
-        return (
-          <Link
-            key={item.href}
-            href={item.href}
-            aria-current={isActive ? "page" : undefined}
-            onClick={onNavigate}
-            className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
-              isActive
-                ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"
-                : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800/50"
-            }`}
-          >
-            {item.icon}
-            {item.label}
-          </Link>
-        );
-      })}
+    <nav aria-label="Analytics reports" className="flex-1 space-y-6">
+      {navGroups.map((group) => (
+        <div key={group.label}>
+          <p className="mb-2 px-3 text-[10px] font-extrabold tracking-[0.16em] text-rail-muted uppercase">{group.label}</p>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => {
+              const isActive = pathname === item.href;
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={onNavigate}
+                    className={`flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-bold transition-colors focus-visible:outline-signal ${
+                      isActive ? "bg-signal text-[#22351c]" : "text-rail-muted hover:bg-white/7 hover:text-rail-text"
+                    }`}
+                  >
+                    {item.icon}
+                    {item.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
     </nav>
   );
 }
 
-function AccountSection() {
-  const { user, logout } = useAuth();
-  if (user) {
-    return (
-      <div className="space-y-2">
-        <Link
-          href="/account"
-          className="block truncate px-3 py-1 text-zinc-700 dark:text-zinc-300 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-          title={user.email}
-        >
-          {user.email}
-        </Link>
-        <button
-          onClick={() => logout()}
-          className="block w-full rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-zinc-700 dark:text-zinc-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-        >
-          Sign out
-        </button>
-      </div>
+function AccountSection({ onNavigate }: { onNavigate?: () => void }) {
+  const { user, loading, usingEnvKey, logout } = useAuth();
+
+  if (loading) return null;
+  if (!user) {
+    return usingEnvKey ? <p className="px-2 text-xs text-rail-muted">API key session</p> : (
+      <Link className="block rounded-lg bg-signal px-3 py-2 text-center text-sm font-bold text-[#22351c]" href="/login">Sign in</Link>
     );
   }
+
   return (
-    <div className="space-y-1 px-3">
-      <Link className="block rounded-md bg-indigo-600 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-600" href="/login">Sign in</Link>
-      <Link className="block px-3 py-1 text-center text-sm text-zinc-500 hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600" href="/register">Create account</Link>
+    <div className="flex items-center gap-2">
+      <Link
+        href="/account"
+        onClick={onNavigate}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-rail-text focus-visible:outline-signal"
+        title={user.email}
+      >
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-xs font-extrabold text-signal">
+          {user.email.slice(0, 2).toUpperCase()}
+        </span>
+        <span className="min-w-0">
+          <span className="block truncate text-xs font-bold">{user.email}</span>
+          <span className="mt-0.5 block text-[11px] text-rail-muted">Account</span>
+        </span>
+      </Link>
+      <button
+        type="button"
+        onClick={() => void logout()}
+        aria-label="Sign out"
+        title="Sign out"
+        className="grid size-8 shrink-0 place-items-center rounded-md text-rail-muted transition hover:bg-white/10 hover:text-rail-text focus-visible:outline-signal"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+          <path d="M11 4H5v16h6m4-12 4 4-4 4m4-4H9" />
+        </svg>
+      </button>
     </div>
   );
 }
 
 export default function Sidebar() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const close = () => drawer.current?.close();
 
   return (
     <>
-      <div className="md:hidden w-full sticky top-0 z-30 flex items-center justify-between border-b border-zinc-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 px-4 py-3 backdrop-blur">
-        <span className="text-base font-semibold text-zinc-900 dark:text-zinc-100">DevPulse</span>
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-controls="mobile-nav"
-          aria-label={open ? "Close navigation" : "Open navigation"}
-          className="rounded-md border border-zinc-300 dark:border-zinc-700 px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-        >
-          {open ? "Close" : "Menu"}
-        </button>
+      <div className="flex items-center justify-between gap-3 border-b border-rail-border bg-rail px-4 py-3 text-rail-text md:hidden">
+        <Link href="/" aria-label="DevPulse home"><Logo /></Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => drawer.current?.showModal()}
+            aria-haspopup="dialog"
+            aria-controls="mobile-nav"
+            aria-label="Open navigation"
+            className="rounded-lg border border-rail-border px-3 py-1.5 text-sm font-bold text-rail-text focus-visible:outline-signal"
+          >
+            Menu
+          </button>
+        </div>
       </div>
 
-      {open && (
-        <div className="md:hidden fixed inset-0 z-40">
-          <div aria-hidden="true" className="absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
-          <div
-            id="mobile-nav"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Site navigation"
-            className="absolute left-0 top-0 flex h-full w-72 flex-col bg-zinc-50 dark:bg-zinc-900 p-4 shadow-xl"
-          >
-            <div className="mb-4">
-              <WorkspaceSelector />
-            </div>
-            <div className="mb-4">
-              <ProjectSelector />
-            </div>
-            <NavLinks pathname={pathname} onNavigate={() => setOpen(false)} />
-            <div className="mt-6 border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-4">
-              <ThemeToggle />
-              <AccountSection />
-            </div>
+      <dialog
+        ref={drawer}
+        id="mobile-nav"
+        aria-label="Site navigation"
+        className="m-0 h-dvh max-h-none w-[min(18rem,92vw)] max-w-none overflow-y-auto bg-rail p-0 text-rail-text backdrop:bg-black/55"
+      >
+        <div className="flex min-h-full flex-col gap-6 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/" aria-label="DevPulse home" onClick={close}><Logo /></Link>
+            <button type="button" onClick={close} className="rounded-lg border border-rail-border px-2.5 py-1.5 text-xs font-bold text-rail-text focus-visible:outline-signal">Close</button>
           </div>
+          <NavLinks pathname={pathname} onNavigate={close} />
+          <div className="border-t border-rail-border pt-3"><AccountSection onNavigate={close} /></div>
         </div>
-      )}
+      </dialog>
 
-      <aside className="w-60 shrink-0 border-r border-zinc-200 bg-white p-4 hidden md:flex md:flex-col dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="mb-8 px-1">
-          <Logo />
-        </div>
-        <div className="mb-4">
-          <WorkspaceSelector />
-        </div>
-        <div className="mb-6">
-          <ProjectSelector />
-        </div>
+      <aside className="sticky top-0 hidden h-dvh w-[13rem] shrink-0 flex-col overflow-y-auto border-r border-rail-border bg-rail px-4 py-5 text-rail-text md:flex lg:w-[14rem] lg:px-5">
+        <Link href="/" aria-label="DevPulse home" className="mb-9 self-start rounded-lg px-1 focus-visible:outline-signal"><Logo /></Link>
         <NavLinks pathname={pathname} />
-        <div className="mt-6 border-t border-zinc-200 dark:border-zinc-800 pt-4 space-y-4 text-sm">
-          <ThemeToggle />
-          <AccountSection />
-        </div>
+        <div className="mt-5 border-t border-rail-border pt-3"><AccountSection /></div>
       </aside>
     </>
   );

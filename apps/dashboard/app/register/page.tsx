@@ -75,7 +75,7 @@ function RegisterForm() {
     <AuthShell
       title="Create your account"
       subtitle="Get a personal workspace and start tracking in minutes."
-      footer={<>Already have an account? <Link className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" href={loginHref}>Sign in</Link></>}
+      footer={<>Already have an account? <Link className="font-semibold text-primary hover:text-primary" href={loginHref}>Sign in</Link></>}
     >
       <form onSubmit={submit} noValidate className="space-y-4">
         <TextField label="Email" type="email" autoComplete="email" autoFocus placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} error={emailError} required />
@@ -86,7 +86,7 @@ function RegisterForm() {
           <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm leading-6 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{formError}</p>
         )}
         <Button loading={busy}>{busy ? "Creating..." : "Create account"}</Button>
-        <p className="text-center text-xs leading-5 text-zinc-400 dark:text-zinc-500">By creating an account you agree to the Terms and Privacy Policy.</p>
+        <p className="text-center text-xs leading-5 text-muted-foreground">By creating an account you agree to the Terms and Privacy Policy.</p>
       </form>
       <OAuthButtons next={next} />
     </AuthShell>

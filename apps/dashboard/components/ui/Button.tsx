@@ -16,7 +16,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const baseClasses =
-  "inline-flex items-center justify-center gap-2 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 active:scale-[0.99]";
+  "inline-flex items-center justify-center gap-2 rounded-lg font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 const buttonVariants = {
   default:
@@ -50,20 +50,11 @@ export default function Button({
     icon: "h-10 w-10 p-0",
   }[size];
 
-  const variantClasses = {
-    default: "shadow-sm shadow-primary/20",
-    primary: "shadow-sm shadow-primary/20",
-    secondary: "shadow-sm shadow-secondary/20",
-    outline: "shadow-sm",
-    danger: "shadow-sm shadow-destructive/20",
-    ghost: "shadow-sm",
-  }[variant];
-
   return (
     <button
       type="submit"
       disabled={disabled || loading}
-      className={`${baseClasses} ${buttonVariants[variant]} ${variantClasses} ${fullWidth ? "w-full" : ""} ${sizeClasses} rounded-md ${className}`}
+      className={`${baseClasses} ${buttonVariants[variant]} ${fullWidth ? "w-full" : ""} ${sizeClasses} ${className}`}
       {...rest}
     >
       {loading && <Spinner />}

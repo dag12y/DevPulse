@@ -6,6 +6,9 @@ import type { ReactNode } from "react";
 import { useAuth } from "@/lib/auth-context";
 import { isPublicPath, safeNext } from "@/lib/paths";
 import Sidebar from "@/components/Sidebar";
+import ProjectSelector from "@/components/ProjectSelector";
+import ThemeToggle from "@/components/ThemeToggle";
+import WorkspaceSelector from "@/components/WorkspaceSelector";
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -24,9 +27,21 @@ export default function AppShell({ children }: { children: ReactNode }) {
     return <main id="main-content" className="min-w-0 flex-1">{children}</main>;
   }
   return (
-    <>
+    <div className="min-h-dvh md:flex md:bg-rail">
       <Sidebar />
-      <main id="main-content" className="min-w-0 flex-1">{children}</main>
-    </>
+      <div className="min-w-0 flex-1 bg-background">
+        <header className="border-b border-border bg-card">
+          <div className="mx-auto flex min-h-16 max-w-[100rem] flex-wrap items-center justify-between gap-2 px-4 py-2 lg:px-9">
+            <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 md:flex md:flex-wrap">
+              <WorkspaceSelector />
+              <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">/</span>
+              <ProjectSelector />
+            </div>
+            <div className="hidden md:block"><ThemeToggle /></div>
+          </div>
+        </header>
+        <main id="main-content" className="min-w-0">{children}</main>
+      </div>
+    </div>
   );
 }

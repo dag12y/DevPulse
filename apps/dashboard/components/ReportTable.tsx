@@ -13,6 +13,7 @@ export interface ReportColumn<T> {
 }
 
 interface ReportTableProps<T> {
+  title?: string;
   rows: T[];
   columns: ReportColumn<T>[];
   rowKey: (row: T) => string;
@@ -28,6 +29,7 @@ type SortDirection = "asc" | "desc";
 const PAGE_SIZE_DEFAULT = 15;
 
 export default function ReportTable<T>({
+  title,
   rows,
   columns,
   rowKey,
@@ -83,36 +85,39 @@ export default function ReportTable<T>({
   };
 
   return (
-    <Card className="p-4">
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="sr-only" htmlFor={`${csvFilename}-search`}>
-          {searchPlaceholder}
-        </label>
-        <input
-          id={`${csvFilename}-search`}
-          type="search"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPage(0);
-          }}
-          placeholder={searchPlaceholder}
-          className="min-w-48 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm shadow-xs outline-none transition placeholder:text-zinc-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 dark:border-zinc-700 dark:bg-zinc-900 dark:placeholder:text-zinc-500"
-        />
-        <button
-          type="button"
-          onClick={() => downloadCSV(csvFilename, toCSV(columns, sorted))}
-          disabled={sorted.length === 0}
-          className="rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          Export CSV
-        </button>
+    <Card>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        {title && <h2 className="section-heading">{title}</h2>}
+        <div className={`flex min-w-0 basis-full flex-wrap items-center gap-2 sm:basis-auto ${title ? "" : "flex-1"}`}>
+          <label className="sr-only" htmlFor={`${csvFilename}-search`}>
+            {searchPlaceholder}
+          </label>
+          <input
+            id={`${csvFilename}-search`}
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(0);
+            }}
+            placeholder={searchPlaceholder}
+            className="min-w-36 flex-1 rounded-lg border border-border bg-input px-3 py-2 text-sm transition placeholder:text-muted-foreground/80 focus:border-ring"
+          />
+          <button
+            type="button"
+            onClick={() => downloadCSV(csvFilename, toCSV(columns, sorted))}
+            disabled={sorted.length === 0}
+            className="rounded-lg border border-border px-3 py-2 text-sm font-bold text-foreground hover:bg-secondary disabled:opacity-50"
+          >
+            Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-zinc-200 text-left text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+            <tr className="bg-secondary text-left text-xs font-extrabold text-muted-foreground">
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -123,13 +128,13 @@ export default function ReportTable<T>({
                         : "ascending"
                       : "none"
                   }
-                  className={`pb-2 ${column.numeric ? "text-right" : ""}`}
+                  className={`px-3 py-2.5 first:rounded-l-md last:rounded-r-md ${column.numeric ? "text-right" : ""}`}
                 >
                   <button
                     type="button"
                     onClick={() => toggleSort(column.key)}
                     aria-label={`Sort by ${column.label}`}
-                    className="rounded px-1 py-0.5 hover:text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:hover:text-zinc-100"
+                    className="rounded hover:text-foreground"
                   >
                     {column.label}
                     <span aria-hidden="true">{sortIndicator(column.key)}</span>
@@ -140,11 +145,11 @@ export default function ReportTable<T>({
           </thead>
           <tbody>
             {visible.map((row) => (
-              <tr key={rowKey(row)} className="border-b border-zinc-100 transition-colors last:border-0 hover:bg-zinc-50 dark:border-zinc-800/50 dark:hover:bg-zinc-800/40">
+              <tr key={rowKey(row)} className="border-b border-border transition-colors last:border-0 hover:bg-input">
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`py-2.5 ${column.numeric ? "text-right tabular-nums text-zinc-600 dark:text-zinc-400" : "text-zinc-800 dark:text-zinc-200"}`}
+                    className={`px-3 py-3 ${column.numeric ? "text-right text-muted-foreground tabular-nums" : "font-semibold text-foreground"}`}
                   >
                     {column.render ? column.render(row) : formatCell(column.value(row))}
                   </td>
@@ -156,12 +161,12 @@ export default function ReportTable<T>({
       </div>
 
       {sorted.length === 0 && (
-        <p className="py-6 text-center text-sm text-zinc-500">{query ? `No matches for “${query}”.` : emptyMessage}</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">{query ? `No matches for “${query}”.` : emptyMessage}</p>
       )}
 
       {pageCount > 1 && (
         <nav aria-label="Table pages" className="mt-3 flex items-center justify-between text-sm">
-          <p className="text-zinc-500">
+          <p className="text-muted-foreground">
             Page {safePage + 1} of {pageCount} · {sorted.length} rows
           </p>
           <div className="flex gap-2">
@@ -169,7 +174,7 @@ export default function ReportTable<T>({
               type="button"
               onClick={() => setPage((current) => Math.max(0, current - 1))}
               disabled={safePage === 0}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700"
+              className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Previous
             </button>
@@ -177,7 +182,7 @@ export default function ReportTable<T>({
               type="button"
               onClick={() => setPage((current) => Math.min(pageCount - 1, current + 1))}
               disabled={safePage >= pageCount - 1}
-              className="rounded-lg border border-zinc-300 px-3 py-1.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 dark:border-zinc-700"
+              className="rounded-lg border border-border px-3 py-1.5 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               Next
             </button>

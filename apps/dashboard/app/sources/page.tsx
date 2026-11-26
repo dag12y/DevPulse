@@ -34,7 +34,7 @@ export default function SourcesPage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Traffic Sources" />
       </div>
     );
@@ -49,7 +49,7 @@ export default function SourcesPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Traffic Sources" />
 
       <ReportTable
@@ -109,7 +109,7 @@ function UTMTable({
 }) {
   return (
     <section aria-label={title}>
-      <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{title}</h3>
+      <h3 className="text-sm font-medium text-foreground mb-2">{title}</h3>
       <ReportTable
         rows={entries}
         rowKey={(entry) => entry.name}

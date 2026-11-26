@@ -31,7 +31,7 @@ export default function TrafficPage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Traffic" />
       </div>
     );
@@ -46,12 +46,13 @@ export default function TrafficPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Traffic" />
 
       <TrafficChart data={traffic} days={days} tall />
 
       <ReportTable
+        title="Traffic by day"
         rows={traffic}
         rowKey={(row) => row.date}
         csvFilename="traffic-daily"

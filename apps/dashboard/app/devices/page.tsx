@@ -11,7 +11,7 @@ import ReportTable from "@/components/ReportTable";
 function BreakdownTable({ title, entries, csvFilename }: { title: string; entries: DeviceBreakdown[]; csvFilename: string }) {
   return (
     <section aria-label={title}>
-      <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">{title}</h3>
+      <h3 className="text-sm font-medium text-foreground mb-2">{title}</h3>
       <ReportTable
         rows={entries}
         rowKey={(entry) => entry.name}
@@ -58,7 +58,7 @@ export default function DevicesPage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Devices" />
       </div>
     );
@@ -73,7 +73,7 @@ export default function DevicesPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Devices" />
 
       <BreakdownTable title="Device Type" entries={devices?.device_types ?? []} csvFilename="device-types" />

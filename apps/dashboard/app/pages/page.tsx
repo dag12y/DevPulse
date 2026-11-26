@@ -37,7 +37,7 @@ export default function PagesPage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Top Pages" />
       </div>
     );
@@ -52,11 +52,11 @@ export default function PagesPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Top Pages" />
 
       <section aria-label="Most viewed pages">
-        <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Most Viewed</h3>
+        <h3 className="text-sm font-medium text-foreground mb-2">Most Viewed</h3>
         <ReportTable
           rows={pages}
           rowKey={(page) => page.path}
@@ -73,7 +73,7 @@ export default function PagesPage() {
       </section>
 
       <section aria-label="Session entry pages">
-        <h3 className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-2">Landing Pages</h3>
+        <h3 className="text-sm font-medium text-foreground mb-2">Landing Pages</h3>
         <ReportTable
           rows={landing}
           rowKey={(page) => page.path}

@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { headers } from "next/headers";
 import "./globals.css";
 import Providers from "@/components/Providers";
 import AppShell from "@/components/AppShell";
 
-const inter = Inter({ subsets: ["latin"], display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], display: "swap", variable: "--font-manrope" });
 
 export const metadata: Metadata = {
   title: "DevPulse — Privacy-conscious web analytics",
@@ -18,12 +18,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
-    <html lang="en" className={`h-full antialiased ${inter.className}`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col md:flex-row">
+    <html lang="en" className={`h-full antialiased ${manrope.variable}`} suppressHydrationWarning>
+      <body className="min-h-full">
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeScript }} />
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:text-zinc-900 focus:outline-2 focus:outline-indigo-600"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:text-foreground"
         >
           Skip to main content
         </a>

@@ -32,7 +32,7 @@ export default function CountriesPage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Countries" />
       </div>
     );
@@ -47,7 +47,7 @@ export default function CountriesPage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Countries" />
 
       <ReportTable

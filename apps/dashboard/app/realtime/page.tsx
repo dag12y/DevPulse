@@ -53,7 +53,7 @@ export default function RealtimePage() {
 
   if (!selectedTrackingId && !loading) {
     return (
-      <div className="p-6 space-y-6">
+      <div className="page-content space-y-7">
         <ReportHeader title="Real-time" showDateRange={false} />
       </div>
     );
@@ -68,7 +68,7 @@ export default function RealtimePage() {
   }
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <ReportHeader title="Real-time" showDateRange={false} />
 
       {error && (
@@ -77,20 +77,22 @@ export default function RealtimePage() {
           className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
         >
           Live refresh paused: {error}{" "}
-          <button type="button" onClick={() => setAttempt((count) => count + 1)} className="underline focus-visible:outline-2 focus-visible:outline-blue-600">
+          <button type="button" onClick={() => setAttempt((count) => count + 1)} className="underline focus-visible:outline-2 focus-visible:outline-ring">
             Retry now
           </button>
         </div>
       )}
 
-      <div className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-4">
-        <p className="text-sm text-zinc-500">Active visitors (last 5 minutes)</p>
-        <p className="text-4xl font-semibold text-zinc-900 dark:text-zinc-100 mt-1" aria-live="polite">
-          {realtime?.active_visitors ?? 0}
-        </p>
+      <div className="flex flex-wrap items-end gap-x-8 gap-y-4 rounded-2xl bg-rail p-5 text-rail-text sm:p-7">
+        <p className="text-5xl font-extrabold tracking-[-0.07em] text-signal tabular-nums" aria-live="polite">{realtime?.active_visitors ?? 0}</p>
+        <div>
+          <p className="font-bold">Active visitors</p>
+          <p className="text-sm text-rail-muted">Last 5 minutes</p>
+        </div>
       </div>
 
       <ReportTable
+        title="Active pages"
         rows={realtime?.pages ?? []}
         rowKey={(page) => page.path}
         csvFilename="realtime-pages"

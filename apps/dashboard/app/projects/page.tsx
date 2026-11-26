@@ -17,7 +17,7 @@ const RETENTION_OPTIONS = [
 ];
 
 const inputClass =
-  "w-full rounded-lg border border-input bg-input px-3 py-2 text-sm placeholder:text-zinc-400 focus:border-ring focus:ring-2 focus:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-zinc-100 dark:bg-zinc-900 dark:placeholder:text-zinc-500";
+  "w-full rounded-lg border border-border bg-input px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground/80 focus:border-ring disabled:cursor-not-allowed disabled:opacity-60";
 
 function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: string) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
@@ -52,10 +52,10 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
 
   return (
     <Card as="form" onSubmit={submit} className="max-w-xl space-y-5 p-6">
-      <h3 className="font-semibold text-zinc-900 dark:text-white">New project</h3>
+      <h2 className="section-heading">New project</h2>
 
       <label className="block">
-        <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Name
         </span>
         <input
@@ -69,7 +69,7 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
       </label>
 
       <label className="block">
-        <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+        <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Allowed domains <span className="normal-case font-normal">(comma-separated, optional)</span>
         </span>
         <input
@@ -78,14 +78,14 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
           placeholder="example.com, www.example.com"
           className={`${inputClass} font-mono`}
         />
-        <span className="mt-1 block text-xs text-zinc-500">
+        <span className="mt-1 block text-xs text-muted-foreground">
           Events from other domains are rejected. Leave empty to accept from anywhere while testing.
         </span>
       </label>
 
-      <div className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Timezone <span className="normal-case font-normal">(optional)</span>
           </span>
           <input
@@ -97,7 +97,7 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
         </label>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500">
+          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Retention
           </span>
           <select
@@ -146,10 +146,10 @@ export default function ProjectsPage() {
   const [showForm, setShowForm] = useState(false);
 
   return (
-    <div className="p-6 space-y-6">
+    <div className="page-content space-y-7">
       <PageHeader
         title="Projects"
-        description="Create tracking projects, switch context, and grab install snippets."
+        description="Manage the sites you track."
         actions={
           !showForm ? (
             <Button
@@ -176,29 +176,29 @@ export default function ProjectsPage() {
         />
       )}
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {projects.map((project) => {
           const isSelected = project.tracking_id === selectedTrackingId;
           return (
             <Card
               key={project.id}
-              className={isSelected ? "border-primary ring-1 ring-primary/50 dark:border-primary/20" : ""}
+              className={isSelected ? "ring-1 ring-ring" : ""}
             >
               <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-semibold text-zinc-900 dark:text-white line-clamp-2">{project.name}</h3>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400 line-clamp-1">{project.tracking_id}</p>
+                <div className="min-w-0">
+                  <h2 className="section-heading line-clamp-2">{project.name}</h2>
+                  <p className="mt-1 truncate font-mono text-xs text-muted-foreground">{project.tracking_id}</p>
                 </div>
                 <Badge tone={project.enabled ? "success" : "neutral"}>
                   {project.enabled ? "Active" : "Disabled"}
                 </Badge>
               </div>
-              <div className="mt-3 space-y-1 text-sm text-zinc-600 dark:text-zinc-400">
-                <p>Timezone: {project.timezone}</p>
-                <p>Retention: {project.retention_days} days</p>
-                <p>Domains: {project.allowed_domains.join(", ") || "All domains"}</p>
-              </div>
-              <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              <dl className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-input p-3 text-sm">
+                <div><dt className="text-xs font-semibold text-muted-foreground">Timezone</dt><dd className="mt-1 break-words font-bold">{project.timezone}</dd></div>
+                <div><dt className="text-xs font-semibold text-muted-foreground">Retention</dt><dd className="mt-1 font-bold">{project.retention_days} days</dd></div>
+                <div className="col-span-2"><dt className="text-xs font-semibold text-muted-foreground">Domains</dt><dd className="mt-1 break-words font-bold">{project.allowed_domains.join(", ") || "All domains"}</dd></div>
+              </dl>
+              <div className="mt-4 flex flex-wrap items-center gap-4 text-sm">
                 <Button type="button" variant="outline" size="sm" fullWidth={false} disabled={isSelected} onClick={() => selectProject(project.tracking_id)}>
                   {isSelected ? "Selected" : "Select"}
                 </Button>
@@ -215,9 +215,9 @@ export default function ProjectsPage() {
       </div>
 
       {projects.length > 0 && (
-        <details className="text-sm text-zinc-600 dark:text-zinc-400">
-          <summary className="cursor-pointer font-medium text-primary underline underline-offset-2 hover:underline dark:text-primary-200">Or create via the API</summary>
-          <pre className="mt-3 overflow-x-auto rounded-xl bg-zinc-950 p-3 font-mono text-xs text-zinc-100">
+        <details className="text-sm text-muted-foreground">
+          <summary className="cursor-pointer font-medium text-primary underline underline-offset-2 hover:underline">Or create via the API</summary>
+          <pre className="mt-3 overflow-x-auto rounded-xl bg-rail p-3 font-mono text-xs text-rail-text">
 {`curl -X POST $API/v1/analytics/projects \\
   -H "Authorization: Bearer $KEY" \\
   -H 'Content-Type: application/json' \\

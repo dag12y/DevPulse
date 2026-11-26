@@ -4,53 +4,59 @@
 
 :root {
   color-scheme: light;
-  --background: #fff;
-  --foreground: #111111;
-  --card: #fff;
-  --card-foreground: #111111;
-  --popover: #fff;
-  --popover-foreground: #111111;
-  --primary: #4f46e5;
-  --primary-foreground: #fff;
-  --secondary: #f3f4f6;
-  --secondary-foreground: #111111;
-  --muted: #6b7280;
-  --muted-foreground: #9ca3af;
-  --accent: #10b981;
-  --accent-foreground: #111111;
-  --destructive: #b91c1c;
-  --destructive-foreground: #fff;
-  --border: #e5e7eb;
-  --input: #f3f4f6;
-  --ring: #6366f1;
+  --background: #f5f6f0;
+  --foreground: #182820;
+  --card: #fdfefa;
+  --primary: #254c39;
+  --primary-foreground: #f7faee;
+  --secondary: #ebeee4;
+  --secondary-foreground: #21372a;
+  --muted: #e7eadf;
+  --muted-foreground: #57665c;
+  --accent: #d9eeaa;
+  --accent-foreground: #25391f;
+  --destructive: #a62932;
+  --destructive-foreground: #fff7f7;
+  --border: #dce3d6;
+  --input: #f7f9f3;
+  --ring: #638654;
+  --rail: #162a22;
+  --rail-border: #3a4a40;
+  --rail-text: #f0f6e9;
+  --rail-muted: #aebfb1;
+  --signal: #d7edaa;
+  --chart-views: #397455;
+  --chart-visitors: #697e3b;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #111827;
-  --foreground: #f9fafb;
-  --card: #18181b;
-  --card-foreground: #f9fafb;
-  --popover: #18181b;
-  --popover-foreground: #f9fafb;
-  --primary: #818cf8;
-  --primary-foreground: #111111;
-  --secondary: #1f2937;
-  --secondary-foreground: #f9fafb;
-  --muted-foreground: #d1d5db;
-  --accent: #34d399;
-  --destructive: #f87171;
-  --destructive-foreground: #111111;
-  --border: #3f3f46;
-  --input: #3f3f46;
-  --ring: #818cf8;
+  --background: #121f19;
+  --foreground: #f0f5e8;
+  --card: #1b2b22;
+  --primary: #d7edaa;
+  --primary-foreground: #23351d;
+  --secondary: #2a3d31;
+  --secondary-foreground: #edf4e8;
+  --muted: #26392d;
+  --muted-foreground: #b2c4b6;
+  --accent: #3b5239;
+  --accent-foreground: #e6f4ce;
+  --destructive: #ff9b9d;
+  --destructive-foreground: #411c1d;
+  --border: #35483a;
+  --input: #202f25;
+  --ring: #b5d085;
+  --rail: #102019;
+  --rail-border: #35483a;
+  --chart-views: #9bd5a9;
+  --chart-visitors: #dae493;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -64,12 +70,14 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-html {
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  --color-rail: var(--rail);
+  --color-rail-text: var(--rail-text);
+  --color-rail-border: var(--rail-border);
+  --color-rail-muted: var(--rail-muted);
+  --color-signal: var(--signal);
+  --color-chart-views: var(--chart-views);
+  --color-chart-visitors: var(--chart-visitors);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -77,26 +85,80 @@ body {
   color: var(--foreground);
   font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--primary), transparent 40%);
+  background: var(--signal);
+  color: #182820;
 }
 
-/* Reduced motion */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0ms !important;
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+@layer components {
+  .page-content {
+    width: 100%;
+    max-width: 100rem;
+    margin-inline: auto;
+    padding: clamp(1rem, 3.4vw, 3rem);
+  }
+
+  .context-control {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.3rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 0.55rem;
+    background: var(--card);
+  }
+
+  .context-control select {
+    min-width: 0;
+    max-width: 15rem;
+    width: 100%;
+    padding: 0.3rem 0.75rem 0.3rem 0;
+    color: var(--foreground);
+    font-size: 0.8rem;
+    font-weight: 750;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .context-control option {
+    background: var(--card);
+    color: var(--foreground);
+  }
+
+  .section-heading {
+    color: var(--foreground);
+    font-size: 1.125rem;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  .auth-pattern {
+    background-image:
+      radial-gradient(ellipse at 76% 22%, #6a8a55 0%, transparent 52%),
+      linear-gradient(145deg, #263e2f, #142820 68%);
+  }
+
+  .auth-pattern-grid {
+    background-image:
+      linear-gradient(to right, #c5e1a92d 1px, transparent 1px),
+      linear-gradient(to bottom, #c5e1a92d 1px, transparent 1px);
+    background-size: 2.75rem 2.75rem;
+    mask-image: linear-gradient(128deg, transparent 12%, #000 81%);
   }
 }
 
-/* Focus visible improvements */
-*:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

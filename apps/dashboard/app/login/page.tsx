@@ -174,14 +174,14 @@ function LoginForm() {
     <AuthShell
       title="Welcome back"
       subtitle="Sign in to your DevPulse workspace to view analytics."
-      footer={<>No account? <Link className="font-semibold text-indigo-600 hover:text-indigo-500 dark:text-indigo-400" href={registerHref}>Create one</Link></>}
+      footer={<>No account? <Link className="font-semibold text-primary hover:text-primary" href={registerHref}>Create one</Link></>}
     >
       <form onSubmit={submit} noValidate className="space-y-4">
         <TextField label="Email" type="email" autoComplete="email" autoFocus placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} error={emailError} required />
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">Password</span>
-            <Link href="/forgot-password" className="text-xs text-zinc-400 hover:text-indigo-600 hover:underline dark:text-zinc-500 dark:hover:text-indigo-400">
+            <span className="text-sm font-medium text-foreground">Password</span>
+            <Link href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary hover:underline">
               Forgot password?
             </Link>
           </div>
