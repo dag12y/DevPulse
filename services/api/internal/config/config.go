@@ -14,6 +14,9 @@ type Config struct {
 	RetentionIntervalMinutes int
 	GeoIPDBPath              string
 	AllowedOrigins           []string
+	Vercel                   bool
+	CronSecret               string
+	ProxySecret              string
 	// TrackerDir points at the built tracker bundle directory
 	// (packages/tracker/dist). Empty disables /analytics.js serving.
 	TrackerDir string
@@ -43,10 +46,19 @@ type Config struct {
 
 func Load() Config {
 	appEnv := getEnv("APP_ENV", "development")
+	vercel := getBoolEnv("VERCEL", false)
+	databaseURL := os.Getenv("DATABASE_URL")
+	if vercel {
+		// Neon Marketplace supplies both direct and transaction-pooled URLs.
+		databaseURL = getEnv("DATABASE_URL_UNPOOLED", databaseURL)
+	}
 	return Config{
 		AppEnv:                   appEnv,
-		APIPort:                  getEnv("API_PORT", "8080"),
-		DatabaseURL:              os.Getenv("DATABASE_URL"),
+		APIPort:                  getEnv("PORT", getEnv("API_PORT", "8080")),
+		Vercel:                   vercel,
+		CronSecret:               os.Getenv("CRON_SECRET"),
+		ProxySecret:              os.Getenv("API_PROXY_SECRET"),
+		DatabaseURL:              databaseURL,
 		RetentionIntervalMinutes: getIntEnv("RETENTION_INTERVAL_MINUTES", 60),
 		GeoIPDBPath:              os.Getenv("GEOIP_DB_PATH"),
 		AllowedOrigins:           getListEnv("CORS_ALLOWED_ORIGINS"),
@@ -69,6 +81,9 @@ func Load() Config {
 func (config Config) Validate() error {
 	if config.DatabaseURL == "" {
 		return errors.New("DATABASE_URL is required")
+	}
+	if config.Vercel && config.CronSecret == "" {
+		return errors.New("CRON_SECRET is required on Vercel")
 	}
 	if config.AppEnv == "production" && len(config.AllowedOrigins) == 0 {
 		return errors.New("CORS_ALLOWED_ORIGINS must be set in production (comma-separated origins)")

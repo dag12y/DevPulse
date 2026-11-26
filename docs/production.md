@@ -283,3 +283,40 @@ an A record → VPS IP (a free DuckDNS subdomain works).
   `events_ingested_total{outcome="error"}` rising,
   `retention_runs_total{status="error"}` > 0,
   `/ready` non-200, disk > 80%.
+
+## Vercel API with Neon PostgreSQL
+
+The API can run as a separate Vercel project with the Go preset. Set its root
+directory to `services/api` and include source files outside that root so
+the build can compile and embed the tracker workspace. The dashboard stays
+rooted at `apps/dashboard`.
+
+Connect a Neon database to the API project. On Vercel the API prefers
+`DATABASE_URL_UNPOOLED` for migrations and connection settings. Use a
+separate database or branch for previews.
+
+| API variable | Purpose |
+| --- | --- |
+| `APP_ENV=production` | Production configuration and secure cookies |
+| `APP_URL` | Public dashboard origin for email links and OAuth callbacks |
+| `CORS_ALLOWED_ORIGINS` | Dashboard and other allowed API client origins |
+| `CRON_SECRET` | Random secret for daily retention |
+| `API_PROXY_SECRET` | Shared with the dashboard proxy for caller IP forwarding |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Production email delivery |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Existing OAuth configuration, if used |
+
+Vercel supplies `PORT`. Hobby cron runs retention daily. The API uses
+Vercel's country and first-level region headers when MaxMind is unconfigured.
+
+For a cutover, take a custom-format PostgreSQL dump from the VPS and restore
+it with `pg_restore --no-owner --no-acl --exit-on-error` into an empty Neon
+database over its direct connection. Compare account, workspace, project,
+and page view counts before starting production writes. Use a short write
+pause for the final backup to capture changes made during the preview.
+
+Set the dashboard's `NEXT_PUBLIC_API_URL` to the new HTTPS API origin,
+set its server-only `API_PROXY_SECRET` to the same value as the API, and
+redeploy. Verify sign-in, tracker delivery, a page view in a report, and
+the retention endpoint. If the old tracker hostname can be moved, point
+it to the new API. Otherwise update installed snippets with the new script
+and ingestion URLs before retiring the VPS.

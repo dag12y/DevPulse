@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
 	"log/slog"
 	"net/http"
 	"os"
@@ -34,7 +35,7 @@ func main() {
 
 	ctx := context.Background()
 
-	db, err := database.New(ctx, cfg.DatabaseURL)
+	db, err := database.New(ctx, cfg.DatabaseURL, cfg.Vercel)
 	if err != nil {
 		slog.Error("database connection failed", "error", err)
 		os.Exit(1)
@@ -46,11 +47,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	// Retention runs in-process on a ticker. Single-replica safe; a
-	// multi-replica deployment needs leader election before scaling.
-	go runRetentionLoop(db.Pool, cfg.RetentionIntervalMinutes)
-
 	mux := http.NewServeMux()
+	if cfg.Vercel {
+		mux.HandleFunc("GET /internal/retention", retentionEndpoint(db.Pool, cfg.CronSecret))
+	} else {
+		go runRetentionLoop(db.Pool, cfg.RetentionIntervalMinutes)
+	}
 	workspaceRepository := workspaces.NewRepository(db.Pool)
 	workspaceHandler := workspaces.NewHandler(workspaceRepository)
 	projectHandler := projects.NewHandler(projects.NewRepository(db.Pool))
@@ -90,6 +92,7 @@ func main() {
 		users.WithEmailSender(mailSender),
 		users.WithAppURL(cfg.AppURL),
 		users.WithOAuthProviders(oauthProviders),
+		users.WithRequestBoundEmail(cfg.Vercel),
 	)
 
 	var geo analytics.GeoResolver = analytics.NullGeoResolver{}
@@ -106,6 +109,9 @@ func main() {
 		slog.Info("GEOIP_DB_PATH unset: geography will be reported as Unknown")
 	}
 	analyticsHandler := analytics.NewHandler(analytics.NewServiceWithGeo(analytics.NewRepository(db.Pool), geo))
+	if cfg.Vercel && cfg.GeoIPDBPath == "" {
+		analyticsHandler.UseVercelGeolocation()
+	}
 
 	readAuth := func(next http.HandlerFunc) http.HandlerFunc {
 		return auth.RequireAccess(workspaceRepository, usersRepository, usersRepository, time.Now, false, next).ServeHTTP
@@ -207,10 +213,13 @@ func main() {
 	// stable HTTPS URL exists for the <script> tag (long immutable cache
 	// for versioned files, short cache for /analytics.js).
 	trackerHandler := tracker.New(cfg.TrackerDir)
-	if cfg.TrackerDir == "" {
+	if cfg.Vercel && cfg.TrackerDir == "" {
+		trackerHandler = tracker.NewEmbedded()
+	}
+	if cfg.TrackerDir == "" && !cfg.Vercel {
 		slog.Info("TRACKER_DIR unset: /analytics.js will 404 until the tracker bundle is configured")
-	} else if !tracker.HasBundle(cfg.TrackerDir) {
-		slog.Warn("TRACKER_DIR has no analytics bundle: /analytics.js will 404; run ./scripts/build-tracker-dist.sh before building the API image")
+	} else if !trackerHandler.HasBundle() {
+		slog.Warn("tracker bundle is missing", "tracker_dir", cfg.TrackerDir)
 	}
 	trackedMux := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if trackerHandler.TryServe(w, r) {
@@ -220,10 +229,11 @@ func main() {
 	})
 	handler := internalhttp.Recover(
 		internalhttp.RequestID(
-			internalhttp.RequestLogger(
-				internalhttp.SecurityHeaders(
-					internalhttp.CORS(cfg.AllowedOrigins)(
-						internalhttp.Timeout(trackedMux))))))
+			internalhttp.TrustedProxyIP(cfg.ProxySecret)(
+				internalhttp.RequestLogger(
+					internalhttp.SecurityHeaders(
+						internalhttp.CORS(cfg.AllowedOrigins)(
+							internalhttp.Timeout(trackedMux)))))))
 
 	server := &http.Server{
 		Addr:              addr,
@@ -255,25 +265,43 @@ func setupLogging(appEnv string) {
 // runRetentionLoop purges expired analytics rows on a schedule. The first
 // pass runs at startup so fresh deployments enforce retention promptly.
 func runRetentionLoop(pool *pgxpool.Pool, intervalMinutes int) {
-	run := func() {
-		result, err := retention.RunOnce(context.Background(), pool, time.Now().UTC())
-		if err != nil {
-			metrics.AddRetentionRun(true, 0, 0, 0, 0)
-			slog.Error("retention cleanup failed", "error", err)
-			return
-		}
-		metrics.AddRetentionRun(false, int64(result.PageViewsDeleted), int64(result.SessionsDeleted), int64(result.VisitorsDeleted), int64(result.AuthSessionsDeleted))
-		slog.Info("retention cleanup",
-			"projects", result.ProjectsProcessed,
-			"page_views", result.PageViewsDeleted,
-			"sessions", result.SessionsDeleted,
-			"visitors", result.VisitorsDeleted,
-			"auth_sessions", result.AuthSessionsDeleted)
-	}
-	run()
+	_ = runRetention(context.Background(), pool)
 	ticker := time.NewTicker(time.Duration(intervalMinutes) * time.Minute)
 	defer ticker.Stop()
 	for range ticker.C {
-		run()
+		_ = runRetention(context.Background(), pool)
 	}
+}
+
+func retentionEndpoint(pool *pgxpool.Pool, secret string) http.HandlerFunc {
+	authHeader := []byte("Bearer " + secret)
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		if secret == "" || !hmac.Equal([]byte(r.Header.Get("Authorization")), authHeader) {
+			http.Error(w, "authentication required", http.StatusUnauthorized)
+			return
+		}
+		if err := runRetention(r.Context(), pool); err != nil {
+			http.Error(w, "retention cleanup failed", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func runRetention(ctx context.Context, pool *pgxpool.Pool) error {
+	result, err := retention.RunOnce(ctx, pool, time.Now().UTC())
+	if err != nil {
+		metrics.AddRetentionRun(true, 0, 0, 0, 0)
+		slog.Error("retention cleanup failed", "error", err)
+		return err
+	}
+	metrics.AddRetentionRun(false, result.PageViewsDeleted, result.SessionsDeleted, result.VisitorsDeleted, result.AuthSessionsDeleted)
+	slog.Info("retention cleanup",
+		"projects", result.ProjectsProcessed,
+		"page_views", result.PageViewsDeleted,
+		"sessions", result.SessionsDeleted,
+		"visitors", result.VisitorsDeleted,
+		"auth_sessions", result.AuthSessionsDeleted)
+	return nil
 }

@@ -13,7 +13,7 @@ type DB struct {
 	Pool *pgxpool.Pool
 }
 
-func New(ctx context.Context, databaseURL string) (*DB, error) {
+func New(ctx context.Context, databaseURL string, serverless bool) (*DB, error) {
 	config, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
 		return nil, fmt.Errorf("parse database config: %w", err)
@@ -23,6 +23,12 @@ func New(ctx context.Context, databaseURL string) (*DB, error) {
 	config.MinConns = 2
 	config.MaxConnLifetime = 1 * time.Hour
 	config.MaxConnIdleTime = 30 * time.Minute
+	if serverless {
+		config.MaxConns = 4
+		config.MinConns = 0
+		config.MaxConnIdleTime = 2 * time.Minute
+		config.HealthCheckPeriod = 30 * time.Second
+	}
 
 	// statementTimeout bounds every query server-side so a pathological
 	// aggregation cannot hold a pool connection past the 25s HTTP

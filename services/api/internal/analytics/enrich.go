@@ -29,6 +29,8 @@ type RequestMeta struct {
 	ClientIP  string
 	Origin    string
 	Referer   string
+	Country   string
+	Region    string
 }
 
 // GeoResolver maps a client IP to approximate geography. The null
@@ -46,8 +48,8 @@ func (NullGeoResolver) Lookup(_ string) (string, string) { return "", "" }
 // lookup and is never stored on the event.
 func (event *Event) Enrich(meta RequestMeta, geo GeoResolver) {
 	info := ParseUserAgent(meta.UserAgent)
-	country, region := "", ""
-	if geo != nil && meta.ClientIP != "" {
+	country, region := meta.Country, meta.Region
+	if country == "" && geo != nil && meta.ClientIP != "" {
 		country, region = geo.Lookup(meta.ClientIP)
 	}
 	event.Enrichment = Enrichment{

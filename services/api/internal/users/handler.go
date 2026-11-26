@@ -117,7 +117,8 @@ type Handler struct {
 	secureCookies bool
 	// mailer delivers verification and reset links. Defaults to the dev
 	// log sender so no configuration can silently drop auth mail.
-	mailer email.Sender
+	mailer            email.Sender
+	requestBoundEmail bool
 	// appURL is the public dashboard origin links point back to.
 	appURL string
 	// oauthProviders holds the configured login providers (GitHub,
@@ -140,6 +141,14 @@ func WithSecureCookies(secure bool) Option {
 func WithEmailSender(sender email.Sender) Option {
 	return func(handler *Handler) {
 		handler.mailer = sender
+	}
+}
+
+// WithRequestBoundEmail keeps delivery within the invocation on hosts
+// that can suspend the process as soon as an HTTP request returns.
+func WithRequestBoundEmail(enabled bool) Option {
+	return func(handler *Handler) {
+		handler.requestBoundEmail = enabled
 	}
 }
 
@@ -474,6 +483,7 @@ func (handler *Handler) ResendVerification(w http.ResponseWriter, r *http.Reques
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	started := time.Now()
 	user, _, err := handler.store.FindUserByEmail(r.Context(), email)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		slog.Error("find user for verification resend", "error", err)
@@ -485,7 +495,7 @@ func (handler *Handler) ResendVerification(w http.ResponseWriter, r *http.Reques
 			slog.Error("issue verification token", "error", err)
 		}
 	}
-	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+	handler.writeEmailAccepted(w, r, started)
 }
 
 type forgotPasswordInput struct {
@@ -510,6 +520,7 @@ func (handler *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	started := time.Now()
 	user, _, err := handler.store.FindUserByEmail(r.Context(), email)
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		slog.Error("find user for password reset", "error", err)
@@ -521,7 +532,7 @@ func (handler *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 			slog.Error("issue password reset token", "error", err)
 		}
 	}
-	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+	handler.writeEmailAccepted(w, r, started)
 }
 
 type resetPasswordInput struct {
@@ -598,7 +609,7 @@ func (handler *Handler) issueVerification(ctx context.Context, userID, address s
 		return err
 	}
 	link := handler.appURL + "/verify-email?token=" + url.QueryEscape(token.Raw)
-	handler.dispatchEmail(email.Message{
+	handler.dispatchEmail(ctx, email.Message{
 		To:      address,
 		Subject: "Verify your email for DevPulse",
 		Text: "Confirm your email address to activate your DevPulse account.\n\n" +
@@ -624,7 +635,7 @@ func (handler *Handler) issuePasswordReset(ctx context.Context, userID, address 
 		return err
 	}
 	link := handler.appURL + "/reset-password?token=" + url.QueryEscape(token.Raw)
-	handler.dispatchEmail(email.Message{
+	handler.dispatchEmail(ctx, email.Message{
 		To:      address,
 		Subject: "Reset your DevPulse password",
 		Text: "Someone asked to reset the password for this DevPulse account.\n\n" +
@@ -637,19 +648,39 @@ func (handler *Handler) issuePasswordReset(ctx context.Context, userID, address 
 	return nil
 }
 
-// dispatchEmail sends in the background. Auth mail is fire-and-forget:
-// the HTTP answer must not depend on provider latency — a synchronous
-// forgot-password call would reveal, by timing, which addresses are
-// registered — and a slow provider must never stall a signup. Failures
-// log; the resend button is the retry path.
-func (handler *Handler) dispatchEmail(message email.Message) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+const (
+	requestBoundSendTimeout = 1500 * time.Millisecond
+	emailResponseDelay      = 2 * time.Second
+)
+
+func (handler *Handler) writeEmailAccepted(w http.ResponseWriter, r *http.Request, started time.Time) {
+	if handler.requestBoundEmail {
+		// Hold accepted responses to the same minimum window so fast
+		// replies do not reveal addresses that skipped provider delivery.
+		timer := time.NewTimer(time.Until(started.Add(emailResponseDelay)))
+		defer timer.Stop()
+		select {
+		case <-timer.C:
+		case <-r.Context().Done():
+			return
+		}
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{"status": "sent"})
+}
+
+func (handler *Handler) dispatchEmail(ctx context.Context, message email.Message) {
+	send := func(parent context.Context, timeout time.Duration) {
+		ctx, cancel := context.WithTimeout(parent, timeout)
 		defer cancel()
 		if err := handler.mailer.Send(ctx, message); err != nil {
 			slog.Error("send auth email", "error", err, "to", message.To, "subject", message.Subject)
 		}
-	}()
+	}
+	if handler.requestBoundEmail {
+		send(ctx, requestBoundSendTimeout)
+		return
+	}
+	go send(context.Background(), 15*time.Second)
 }
 
 // Me returns the caller plus every workspace they belong to. It also

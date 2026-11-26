@@ -1,36 +1,46 @@
 package tracker
 
 import (
+	"embed"
+	"io/fs"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
 
 var versionedPattern = regexp.MustCompile(`^/analytics-[A-Za-z0-9][A-Za-z0-9._-]*\.js$`)
 
+//go:embed all:bundle
+var bundle embed.FS
+
 // Handler serves the production tracker bundle over HTTPS with cacheable,
 // version-immutable URLs. It is public by design: the bundle contains no
 // secrets, only the measurement code sites embed with a public tracking ID.
 type Handler struct {
-	dir string
+	files fs.FS
 }
 
 // New returns a Handler serving .js files from dir. An empty dir disables
 // serving: TryServe always reports false so the API behaves as before.
 func New(dir string) *Handler {
-	return &Handler{dir: strings.TrimSpace(dir)}
+	if dir = strings.TrimSpace(dir); dir != "" {
+		return &Handler{files: os.DirFS(dir)}
+	}
+	return &Handler{}
 }
 
-// HasBundle reports whether dir contains at least one analytics bundle
-// (analytics.js or a versioned analytics-<version>.js). A configured but
-// empty directory serves 404s, which is always a build/packaging mistake.
-func HasBundle(dir string) bool {
-	matches, err := filepath.Glob(filepath.Join(dir, "analytics*.js"))
-	if err != nil {
+func NewEmbedded() *Handler {
+	files, _ := fs.Sub(bundle, "bundle")
+	return &Handler{files: files}
+}
+
+// HasBundle reports whether the handler has a tracker script to serve.
+func (handler *Handler) HasBundle() bool {
+	if handler.files == nil {
 		return false
 	}
+	matches, _ := fs.Glob(handler.files, "analytics*.js")
 	return len(matches) > 0
 }
 
@@ -38,7 +48,7 @@ func HasBundle(dir string) bool {
 // /analytics-<version>.js (immutable long cache). It reports whether the
 // request path belongs to the tracker, even when the file is missing.
 func (handler *Handler) TryServe(w http.ResponseWriter, r *http.Request) bool {
-	if handler == nil || handler.dir == "" {
+	if handler == nil || handler.files == nil {
 		return false
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -50,8 +60,7 @@ func (handler *Handler) TryServe(w http.ResponseWriter, r *http.Request) bool {
 	}
 
 	immutable := path != "/analytics.js"
-	file := filepath.Join(handler.dir, filepath.Base(path))
-	data, err := os.ReadFile(file)
+	data, err := fs.ReadFile(handler.files, strings.TrimPrefix(path, "/"))
 	if err != nil {
 		http.Error(w, "tracker bundle not found", http.StatusNotFound)
 		return true

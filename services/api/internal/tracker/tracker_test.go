@@ -85,20 +85,20 @@ func TestDisabledWhenDirEmpty(t *testing.T) {
 }
 
 func TestHasBundle(t *testing.T) {
-	if HasBundle(t.TempDir()) {
+	if New(t.TempDir()).HasBundle() {
 		t.Fatal("expected empty dir to have no bundle")
 	}
 	dir := t.TempDir()
 	writeBundle(t, dir, "analytics.js", "/* devpulse */")
-	if !HasBundle(dir) {
+	if !New(dir).HasBundle() {
 		t.Fatal("expected dir with analytics.js to have a bundle")
 	}
 	versioned := t.TempDir()
 	writeBundle(t, versioned, "analytics-0.1.0.js", "/* devpulse */")
-	if !HasBundle(versioned) {
+	if !New(versioned).HasBundle() {
 		t.Fatal("expected dir with versioned bundle to have a bundle")
 	}
-	if HasBundle(filepath.Join(t.TempDir(), "does-not-exist")) {
+	if New(filepath.Join(t.TempDir(), "does-not-exist")).HasBundle() {
 		t.Fatal("expected missing dir to have no bundle")
 	}
 }

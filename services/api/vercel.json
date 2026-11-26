@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "buildCommand": "bash scripts/build-vercel.sh",
+  "crons": [
+    { "path": "/internal/retention", "schedule": "0 3 * * *" }
+  ]
+}

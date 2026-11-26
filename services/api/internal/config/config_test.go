@@ -12,6 +12,27 @@ func TestValidateRequiresDatabaseURL(t *testing.T) {
 	}
 }
 
+func TestVercelConfig(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("VERCEL", "1")
+	t.Setenv("PORT", "3000")
+	t.Setenv("API_PORT", "8080")
+	t.Setenv("DATABASE_URL", "postgres://example/devpulse")
+	t.Setenv("DATABASE_URL_UNPOOLED", "postgres://direct.example/devpulse")
+	t.Setenv("CRON_SECRET", "")
+	config := Load()
+	if !config.Vercel || config.APIPort != "3000" || config.DatabaseURL != "postgres://direct.example/devpulse" {
+		t.Fatalf("expected Vercel mode and PORT precedence, got %t and %q", config.Vercel, config.APIPort)
+	}
+	if err := config.Validate(); err == nil {
+		t.Fatal("expected missing CRON_SECRET to fail")
+	}
+	config.CronSecret = "test-cron-secret"
+	if err := config.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestValidateRequiresCORSAllowlistInProduction(t *testing.T) {
 	production := Config{AppEnv: "production", DatabaseURL: "postgres://example/devpulse"}
 	if err := production.Validate(); err == nil {

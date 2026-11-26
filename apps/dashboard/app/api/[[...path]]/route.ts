@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+import { isIP } from "node:net";
 import { NextResponse, type NextRequest } from "next/server";
 import { OAUTH_TWO_FACTOR_COOKIES, OAUTH_TWO_FACTOR_PATH, SESSION_COOKIE, SESSION_COOKIE_FALLBACK } from "@/lib/paths";
 
@@ -13,6 +15,7 @@ import { OAUTH_TWO_FACTOR_COOKIES, OAUTH_TWO_FACTOR_PATH, SESSION_COOKIE, SESSIO
  */
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_PROXY_SECRET = process.env.API_PROXY_SECRET;
 // Mirrors users.SessionLifetime in the API; only used when sliding the
 // cookie's own Max-Age on /v1/auth/me (the API slides the DB expiry).
 const SESSION_MAX_AGE = 30 * 24 * 60 * 60;
@@ -79,6 +82,10 @@ async function proxy(request: NextRequest, { params }: RouteContext): Promise<Ne
   }
   const clientIP = clientIPFrom(request);
   if (clientIP) headers.set("X-Real-IP", clientIP);
+  if (API_PROXY_SECRET && clientIP && isIP(clientIP)) {
+    headers.set("X-DevPulse-Client-IP", clientIP);
+    headers.set("X-DevPulse-Proxy-Signature", createHmac("sha256", API_PROXY_SECRET).update(clientIP).digest("hex"));
+  }
   if (upstreamPath === OAUTH_TWO_FACTOR_PATH) {
     const cookies = OAUTH_TWO_FACTOR_COOKIES.flatMap((name) => {
       const cookie = request.cookies.get(name);

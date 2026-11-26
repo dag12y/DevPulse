@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/dag12y/devpulse/internal/auth"
 	"github.com/dag12y/devpulse/internal/metrics"
@@ -15,12 +16,17 @@ import (
 const maxRequestBodyBytes = 64 << 10
 
 type Handler struct {
-	service *Service
-	limiter *Limiter
+	service   *Service
+	limiter   *Limiter
+	vercelGeo bool
 }
 
 func NewHandler(service *Service) *Handler {
 	return &Handler{service: service, limiter: NewLimiter(maxEventsPerWindow, rateLimitWindow)}
+}
+
+func (handler *Handler) UseVercelGeolocation() {
+	handler.vercelGeo = true
 }
 
 func (handler *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
@@ -36,12 +42,23 @@ func (handler *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusTooManyRequests, "rate limit exceeded")
 		return
 	}
-	if err := handler.service.Ingest(r.Context(), event, RequestMeta{
+	meta := RequestMeta{
 		UserAgent: r.UserAgent(),
 		ClientIP:  ClientIP(r),
 		Origin:    r.Header.Get("Origin"),
 		Referer:   r.Header.Get("Referer"),
-	}); err != nil {
+	}
+	if handler.vercelGeo {
+		country := strings.ToUpper(r.Header.Get("X-Vercel-IP-Country"))
+		region := strings.ToUpper(r.Header.Get("X-Vercel-IP-Country-Region"))
+		if len(country) == 2 && strings.Trim(country, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") == "" {
+			meta.Country = country
+			if len(region) <= 3 && strings.Trim(region, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == "" {
+				meta.Region = region
+			}
+		}
+	}
+	if err := handler.service.Ingest(r.Context(), event, meta); err != nil {
 		switch {
 		case errors.Is(err, ErrUnknownProject):
 			metrics.AddIngested("not_found")
