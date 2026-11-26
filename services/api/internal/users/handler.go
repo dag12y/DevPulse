@@ -83,6 +83,7 @@ type Store interface {
 	EnableUserTOTP(ctx context.Context, userID string) error
 	DisableUserTOTP(ctx context.Context, userID string) error
 	CreateAuthToken(ctx context.Context, userID, kind, tokenHash string, expiresAt time.Time) error
+	FindAuthToken(ctx context.Context, kind, tokenHash string, now time.Time) (string, error)
 	ConsumeAuthToken(ctx context.Context, kind, tokenHash string, now time.Time) (string, error)
 	SetEmailVerified(ctx context.Context, userID string) error
 	UpdatePassword(ctx context.Context, userID, passwordHash string) error

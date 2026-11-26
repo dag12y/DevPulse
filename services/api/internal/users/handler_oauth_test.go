@@ -12,7 +12,97 @@ import (
 
 	"github.com/dag12y/devpulse/internal/auth"
 	"github.com/dag12y/devpulse/internal/oauth"
+	"github.com/dag12y/devpulse/internal/totp"
 )
+
+func TestOAuthTwoFactorRequiresValidCodeAndConsumesChallenge(t *testing.T) {
+	now := time.Date(2026, 9, 15, 12, 0, 0, 0, time.UTC)
+	secret := "JBSWY3DPEHPK3PXP"
+	code, err := totp.GenerateCode(secret, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider := &stubProvider{name: "github", identity: oauth.Identity{ProviderUserID: "github-user"}}
+	var challengeHash string
+	var expiry time.Time
+	var sessions, failedAttempts int
+	store := &stubStore{
+		consumeOAuthState: func(context.Context, string, time.Time) (string, string, string, error) {
+			return "github", "verifier", "/projects?tab=mine", nil
+		},
+		findOAuthAccount: func(context.Context, string, string) (string, error) {
+			return testUserID, nil
+		},
+		findUserByID: func(context.Context, string) (*User, error) {
+			return &User{ID: testUserID, TOTPEnabled: true}, nil
+		},
+		createAuthToken: func(_ context.Context, userID, kind, hash string, expiresAt time.Time) error {
+			if userID != testUserID || kind != tokenOAuthTwoFactor || !expiresAt.Equal(now.Add(oauthTwoFactorTTL)) {
+				t.Fatalf("unexpected challenge metadata: %q %q %s", userID, kind, expiresAt)
+			}
+			challengeHash, expiry = hash, expiresAt
+			return nil
+		},
+		findAuthToken: func(_ context.Context, kind, hash string, at time.Time) (string, error) {
+			if kind != tokenOAuthTwoFactor || hash != challengeHash || !at.Before(expiry) {
+				return "", ErrNotFound
+			}
+			return testUserID, nil
+		},
+		consumeAuthToken: func(_ context.Context, kind, hash string, _ time.Time) (string, error) {
+			if kind != tokenOAuthTwoFactor || hash != challengeHash {
+				t.Fatal("unexpected challenge consumption")
+			}
+			challengeHash = ""
+			return testUserID, nil
+		},
+		getUserTOTP: func(context.Context, string) (string, bool, error) { return secret, true, nil },
+		recordFailedLogin: func(context.Context, string, time.Time, int, time.Time) (time.Time, error) {
+			failedAttempts++
+			return time.Time{}, nil
+		},
+		createSession: func(context.Context, string, auth.GeneratedKey, time.Time, string, string) error {
+			sessions++
+			return nil
+		},
+	}
+	handler := NewHandler(store, WithOAuthProviders(map[string]oauth.Provider{"github": provider}), WithSecureCookies(true))
+	handler.now = func() time.Time { return now }
+	callback := httptest.NewRequest(http.MethodGet, "/v1/auth/oauth/github/callback?state=state&code=code", nil)
+	callback.SetPathValue("provider", "github")
+	recorder := httptest.NewRecorder()
+	handler.OAuthCallback(recorder, callback)
+	location, err := recorder.Result().Location()
+	if err != nil || location.Path != "/login" || location.Query().Get("oauth_2fa") != "1" ||
+		location.Query().Get("next") != "/projects?tab=mine" || sessions != 0 {
+		t.Fatalf("location=%v error=%v sessions=%d", location, err, sessions)
+	}
+	cookies := recorder.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != "__Host-dp_oauth_2fa" || !cookies[0].HttpOnly || !cookies[0].Secure || auth.Hash(cookies[0].Value) != challengeHash {
+		t.Fatalf("unexpected challenge cookie: %v", cookies)
+	}
+	submit := func(code string, cookie *http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/v1/auth/oauth/two-factor", strings.NewReader(`{"code":"`+code+`"}`))
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		rec := httptest.NewRecorder()
+		handler.OAuthTwoFactor(rec, req)
+		return rec
+	}
+	if rec := submit(code, nil); rec.Code != http.StatusUnauthorized || sessions != 0 {
+		t.Fatalf("missing cookie: status=%d sessions=%d", rec.Code, sessions)
+	}
+	if rec := submit("invalid", cookies[0]); rec.Code != http.StatusUnauthorized || sessions != 0 || failedAttempts != 1 {
+		t.Fatalf("wrong code: status=%d sessions=%d failedAttempts=%d", rec.Code, sessions, failedAttempts)
+	}
+	if rec := submit(code, cookies[0]); rec.Code != http.StatusNoContent || sessions != 1 || !strings.Contains(rec.Header().Get("Set-Cookie"), "Max-Age=0") || !strings.Contains(strings.Join(rec.Header().Values("Set-Cookie"), " "), "__Host-dp_session=") {
+		t.Fatalf("valid code: status=%d sessions=%d", rec.Code, sessions)
+	}
+	if rec := submit(code, cookies[0]); rec.Code != http.StatusUnauthorized || sessions != 1 {
+		t.Fatalf("replay: status=%d sessions=%d", rec.Code, sessions)
+	}
+}
 
 // stubProvider implements oauth.Provider with canned responses and
 // records what the handler sent into the exchange.

@@ -7,7 +7,7 @@ DevPulse is a lightweight, privacy-conscious web analytics platform for develope
 Working end to end on `main`:
 
 - **Ingestion**: `POST /v1/analytics/events` validates, bot-filters, enriches (device, browser, OS, country/region via MaxMind when configured), and rate-limits per project+IP. The tracker never blocks the host site.
-- **Auth**: workspace API keys (`dpk_…`) and human login sessions (`dps_…`) with owner/admin/viewer roles, workspace isolation on every private route, member management with last-owner guards. Signups must verify their email first: one-time `dpt_…` links go out through Resend (dev prints them to the API log), and password resets revoke every session on success. Optional GitHub/Google social login (PKCE, env-configured) adopts an existing same-email account or creates a verified one. The dashboard keeps its session in an `HttpOnly` cookie and calls the API through a same-origin `/api` proxy with middleware route guards; direct API clients keep using `Authorization: Bearer <token>`.
+- **Auth**: workspace API keys (`dpk_…`) and human login sessions (`dps_…`) with owner/admin/viewer roles, workspace isolation on private routes, and member management with last-owner guards. Signups verify their email through a one-time link from Resend (printed to the API log in development). Password reset revokes existing sessions. Optional GitHub and Google login uses PKCE. Accounts with an authenticator enabled must enter a code after either password or social sign-in. The dashboard uses an `HttpOnly` session cookie through its same-origin `/api` proxy. Direct API clients use `Authorization: Bearer <token>`.
 - **Reports**: summary with previous-period comparison, traffic, top pages, sources, countries, devices, and 15s real-time — all scoped to the selected project, date range (24H/7/30/90D presets or a custom `start_date`/`end_date` range), and project timezone.
 - **Dashboard**: project + workspace switchers (persisted to URL/localStorage), install screen with copyable script tag, login/register/account pages.
 - **Privacy/retention**: raw IPs never stored, per-project retention (30/90/180/365d) enforced hourly by a cleanup worker with observable `retention_runs`.
@@ -69,6 +69,8 @@ cd services/api && go test ./...        # unit tests
 # TEST_DATABASE_URL=postgres://devpulse:devpulse_dev_password@localhost:5433/devpulse_test?sslmode=disable go test ./...
 pnpm --filter @devpulse/tracker test
 pnpm --filter dashboard lint && pnpm --filter dashboard build
+pnpm --filter dashboard exec playwright install chromium
+pnpm --filter dashboard test:e2e
 ```
 
 Pushes to `main` run all of this in GitHub Actions (`.github/workflows/ci.yml`).

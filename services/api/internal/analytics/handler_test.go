@@ -15,16 +15,17 @@ import (
 const testWorkspaceID = "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380b22"
 
 type stubRepository struct {
-	ingest    func(context.Context, Event, string) error
-	summary   func(context.Context, string, string, ReportRange, time.Time) (Summary, error)
-	traffic   func(context.Context, string, string, ReportRange, time.Time) ([]TrafficPoint, error)
-	topPages  func(context.Context, string, string, int, ReportRange, time.Time) ([]TopPage, error)
-	landing   func(context.Context, string, string, int, ReportRange, time.Time) ([]LandingPage, error)
-	utm       func(context.Context, string, string, ReportRange, time.Time) (UTMReport, error)
-	sources   func(context.Context, string, string, ReportRange, time.Time) ([]Source, error)
-	countries func(context.Context, string, string, ReportRange, time.Time) ([]Country, error)
-	devices   func(context.Context, string, string, ReportRange, time.Time) (Devices, error)
-	realtime  func(context.Context, string, string) (Realtime, error)
+	ingest       func(context.Context, Event, string) error
+	summary      func(context.Context, string, string, ReportRange, time.Time) (Summary, error)
+	traffic      func(context.Context, string, string, ReportRange, time.Time) ([]TrafficPoint, error)
+	topPages     func(context.Context, string, string, int, ReportRange, time.Time) ([]TopPage, error)
+	landing      func(context.Context, string, string, int, ReportRange, time.Time) ([]LandingPage, error)
+	utm          func(context.Context, string, string, ReportRange, time.Time) (UTMReport, error)
+	sources      func(context.Context, string, string, ReportRange, time.Time) ([]Source, error)
+	countries    func(context.Context, string, string, ReportRange, time.Time) ([]Country, error)
+	devices      func(context.Context, string, string, ReportRange, time.Time) (Devices, error)
+	realtime     func(context.Context, string, string) (Realtime, error)
+	hasPageViews func(context.Context, string, string) (bool, error)
 }
 
 func (stub *stubRepository) Ingest(ctx context.Context, event Event, originHost string) error {
@@ -71,6 +72,10 @@ func (stub *stubRepository) Devices(ctx context.Context, workspaceID, trackingID
 
 func (stub *stubRepository) Realtime(ctx context.Context, workspaceID, trackingID string) (Realtime, error) {
 	return stub.realtime(ctx, workspaceID, trackingID)
+}
+
+func (stub *stubRepository) HasPageViews(ctx context.Context, workspaceID, trackingID string) (bool, error) {
+	return stub.hasPageViews(ctx, workspaceID, trackingID)
 }
 
 func TestIngestAcceptsValidPageView(t *testing.T) {
@@ -293,7 +298,7 @@ func authedQuery(target string) *http.Request {
 
 func TestSummaryReturnsMetrics(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Summary(recorder, authedQuery("/v1/analytics/summary"))
+	queryHandler().Summary(recorder, authedQuery("/v1/analytics/summary?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -301,6 +306,22 @@ func TestSummaryReturnsMetrics(t *testing.T) {
 		if !strings.Contains(recorder.Body.String(), want) {
 			t.Fatalf("missing %s in body=%s", want, recorder.Body.String())
 		}
+	}
+}
+
+func TestSummaryAllowsWorkspaceWideReport(t *testing.T) {
+	handler := NewHandler(NewService(&stubRepository{
+		summary: func(_ context.Context, workspaceID, trackingID string, _ ReportRange, _ time.Time) (Summary, error) {
+			if workspaceID != testWorkspaceID || trackingID != "" {
+				t.Fatalf("workspace=%q project=%q", workspaceID, trackingID)
+			}
+			return Summary{}, nil
+		},
+	}))
+	recorder := httptest.NewRecorder()
+	handler.Summary(recorder, authedQuery("/v1/analytics/summary"))
+	if recorder.Code != http.StatusOK {
+		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
 }
 
@@ -314,7 +335,7 @@ func TestQueryRequiresAuth(t *testing.T) {
 
 func TestQueryIsWorkspaceIsolated(t *testing.T) {
 	handler := queryHandler()
-	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/summary", nil)
+	req := httptest.NewRequest(http.MethodGet, "/v1/analytics/summary?project_id=dp_test_tracking_id", nil)
 	req = req.WithContext(auth.WithAuth(req.Context(), "other-workspace", auth.RoleAdmin))
 	recorder := httptest.NewRecorder()
 	handler.Summary(recorder, req)
@@ -325,7 +346,7 @@ func TestQueryIsWorkspaceIsolated(t *testing.T) {
 
 func TestTrafficDefaultsTo30Days(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic"))
+	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK || !strings.Contains(recorder.Body.String(), `"date":"2026-09-30"`) {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -377,7 +398,7 @@ func TestAllReportsRejectInvalidDays(t *testing.T) {
 
 func TestQueryMapsUnknownProject(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic?days=99"))
+	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic?project_id=dp_test_tracking_id&days=99"))
 	if recorder.Code != http.StatusNotFound {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -412,7 +433,7 @@ func TestReportsAcceptCustomDateRange(t *testing.T) {
 		},
 	}))
 	recorder := httptest.NewRecorder()
-	handler.Summary(recorder, authedQuery("/v1/analytics/summary?start_date=2026-09-01&end_date=2026-09-15"))
+	handler.Summary(recorder, authedQuery("/v1/analytics/summary?project_id=dp_test_tracking_id&start_date=2026-09-01&end_date=2026-09-15"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -439,7 +460,7 @@ func TestReportsRejectInvalidCustomDateRange(t *testing.T) {
 	}
 	// days alongside a custom range is allowed: the explicit dates win.
 	recorder := httptest.NewRecorder()
-	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic?start_date=2026-09-01&end_date=2026-09-15&days=7"))
+	queryHandler().Traffic(recorder, authedQuery("/v1/analytics/traffic?project_id=dp_test_tracking_id&start_date=2026-09-01&end_date=2026-09-15&days=7"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("days alongside custom range must be ignored, status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -447,7 +468,7 @@ func TestReportsRejectInvalidCustomDateRange(t *testing.T) {
 
 func TestSourcesReturnsMetrics(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Sources(recorder, authedQuery("/v1/analytics/sources"))
+	queryHandler().Sources(recorder, authedQuery("/v1/analytics/sources?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -460,7 +481,7 @@ func TestSourcesReturnsMetrics(t *testing.T) {
 
 func TestCountriesReturnsMetrics(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Countries(recorder, authedQuery("/v1/analytics/countries"))
+	queryHandler().Countries(recorder, authedQuery("/v1/analytics/countries?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -473,7 +494,7 @@ func TestCountriesReturnsMetrics(t *testing.T) {
 
 func TestDevicesReturnsMetrics(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Devices(recorder, authedQuery("/v1/analytics/devices"))
+	queryHandler().Devices(recorder, authedQuery("/v1/analytics/devices?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -486,7 +507,7 @@ func TestDevicesReturnsMetrics(t *testing.T) {
 
 func TestRealtimeReturnsMetrics(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().Realtime(recorder, authedQuery("/v1/analytics/realtime"))
+	queryHandler().Realtime(recorder, authedQuery("/v1/analytics/realtime?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -515,7 +536,7 @@ func TestLandingPagesReturnsMetrics(t *testing.T) {
 		},
 	}))
 	recorder := httptest.NewRecorder()
-	handler.LandingPages(recorder, authedQuery("/v1/analytics/landing-pages"))
+	handler.LandingPages(recorder, authedQuery("/v1/analytics/landing-pages?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -528,7 +549,7 @@ func TestLandingPagesReturnsMetrics(t *testing.T) {
 
 func TestLandingPagesRejectsInvalidLimit(t *testing.T) {
 	recorder := httptest.NewRecorder()
-	queryHandler().LandingPages(recorder, authedQuery("/v1/analytics/landing-pages?limit=101"))
+	queryHandler().LandingPages(recorder, authedQuery("/v1/analytics/landing-pages?project_id=dp_test_tracking_id&limit=101"))
 	if recorder.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -556,7 +577,7 @@ func TestUTMReturnsMetrics(t *testing.T) {
 		},
 	}))
 	recorder := httptest.NewRecorder()
-	handler.UTM(recorder, authedQuery("/v1/analytics/utm"))
+	handler.UTM(recorder, authedQuery("/v1/analytics/utm?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}
@@ -574,7 +595,7 @@ func TestSummaryIncludesNewVsReturning(t *testing.T) {
 		},
 	}))
 	recorder := httptest.NewRecorder()
-	handler.Summary(recorder, authedQuery("/v1/analytics/summary"))
+	handler.Summary(recorder, authedQuery("/v1/analytics/summary?project_id=dp_test_tracking_id"))
 	if recorder.Code != http.StatusOK {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
 	}

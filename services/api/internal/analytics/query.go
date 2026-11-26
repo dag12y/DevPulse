@@ -156,6 +156,21 @@ func (repository *PostgresRepository) resolveProjectID(ctx context.Context, work
 	return ref.id, nil
 }
 
+func (repository *PostgresRepository) HasPageViews(ctx context.Context, workspaceID, trackingID string) (bool, error) {
+	projectID, err := repository.resolveProjectID(ctx, workspaceID, trackingID)
+	if err != nil {
+		return false, err
+	}
+	var exists bool
+	err = repository.pool.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM analytics_page_views WHERE project_id = $1 AND NOT is_bot
+	)`, projectID).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("check project page views: %w", err)
+	}
+	return exists, nil
+}
+
 // windowFor returns the reporting window for a query: project-local days
 // (ending on the range's last day, or today) when a project is selected,
 // UTC otherwise.

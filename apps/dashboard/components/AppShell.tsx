@@ -12,8 +12,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const { user, loading, usingEnvKey } = useAuth();
 
-  // Client-side route guard: covers SPA navigations (middleware only sees
-  // full page loads) and sessions that died after the page was open.
+  // The client-side guard covers SPA navigations and sessions that expired
+  // after a page was opened.
   useEffect(() => {
     if (loading || usingEnvKey || user || isPublicPath(pathname)) return;
     const target = pathname + window.location.search;

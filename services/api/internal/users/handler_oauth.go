@@ -11,6 +11,7 @@ import (
 
 	"github.com/dag12y/devpulse/internal/auth"
 	"github.com/dag12y/devpulse/internal/oauth"
+	"github.com/dag12y/devpulse/internal/totp"
 )
 
 // oauthStateTTL bounds how long an in-flight login may sit between the
@@ -18,6 +19,11 @@ import (
 // leaked state link ages out quickly, long enough for a slow consent
 // screen.
 const oauthStateTTL = 10 * time.Minute
+
+const (
+	oauthTwoFactorTTL   = 5 * time.Minute
+	tokenOAuthTwoFactor = "oauth_two_factor"
+)
 
 // OAuthProviderList reports which providers the API has credentials
 // for, so the dashboard can hide buttons for the rest instead of
@@ -119,6 +125,10 @@ func (handler *Handler) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 		handler.oauthFail(w, r, "unable to sign in")
 		return
 	}
+	if user.TOTPEnabled {
+		handler.startOAuthTwoFactor(w, r, user.ID, redirectPath)
+		return
+	}
 	token, expiresAt, err := handler.newSession(r.Context(), user.ID, r)
 	if err != nil {
 		slog.Error("create oauth session", "error", err)
@@ -127,6 +137,100 @@ func (handler *Handler) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	handler.setSessionCookie(w, token, expiresAt)
 	http.Redirect(w, r, redirectPath, http.StatusFound)
+}
+
+func (handler *Handler) startOAuthTwoFactor(w http.ResponseWriter, r *http.Request, userID, redirectPath string) {
+	token, err := auth.GenerateToken()
+	if err == nil {
+		err = handler.store.CreateAuthToken(r.Context(), userID, tokenOAuthTwoFactor, token.Hash, handler.now().UTC().Add(oauthTwoFactorTTL))
+	}
+	if err != nil {
+		slog.Error("create oauth two-factor challenge", "error", err)
+		handler.oauthFail(w, r, "unable to sign in")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	handler.setOAuthTwoFactorCookie(w, token.Raw, int(oauthTwoFactorTTL.Seconds()))
+	params := url.Values{"oauth_2fa": {"1"}, "next": {redirectPath}}
+	http.Redirect(w, r, "/login?"+params.Encode(), http.StatusFound)
+}
+
+// OAuthTwoFactor completes a provider sign-in once the user proves
+// possession of the authenticator. An invalid code can be retried until
+// the challenge expires or the account locks.
+func (handler *Handler) OAuthTwoFactor(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !handler.loginLimiter.Allow(auth.ClientIP(r)) {
+		w.Header().Set("Retry-After", "3600")
+		writeError(w, http.StatusTooManyRequests, "too many sign-in attempts")
+		return
+	}
+	cookie, err := r.Cookie(handler.oauthTwoFactorCookieName())
+	if err != nil || cookie.Value == "" {
+		writeError(w, http.StatusUnauthorized, "oauth challenge expired")
+		return
+	}
+	var input totpCodeInput
+	if err := decodeJSON(w, r, &input); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	ctx := r.Context()
+	hash := auth.Hash(cookie.Value)
+	now := handler.now().UTC()
+	userID, err := handler.store.FindAuthToken(ctx, tokenOAuthTwoFactor, hash, now)
+	if !handler.checkOAuthChallenge(w, err) {
+		return
+	}
+	lockedUntil, err := handler.store.AccountLockState(ctx, userID, now)
+	if !handler.checkOAuthChallenge(w, err) {
+		return
+	}
+	if !lockedUntil.IsZero() {
+		handler.writeLocked(w, lockedUntil)
+		return
+	}
+	secret, enabled, err := handler.store.GetUserTOTP(ctx, userID)
+	if !handler.checkOAuthChallenge(w, err) {
+		return
+	}
+	if !enabled {
+		handler.checkOAuthChallenge(w, ErrNotFound)
+		return
+	}
+	if !totp.Validate(input.Code, secret, now) {
+		handler.recordFailedLogin(w, r, userID, "invalid two-factor code")
+		return
+	}
+	if _, err := handler.store.ConsumeAuthToken(ctx, tokenOAuthTwoFactor, hash, handler.now().UTC()); !handler.checkOAuthChallenge(w, err) {
+		return
+	}
+	handler.setOAuthTwoFactorCookie(w, "", -1)
+	token, expiresAt, err := handler.newSession(ctx, userID, r)
+	if err != nil {
+		slog.Error("create oauth session after two-factor", "error", err)
+		writeError(w, http.StatusInternalServerError, "unable to sign in")
+		return
+	}
+	if err := handler.store.ClearLoginFailures(ctx, userID); err != nil {
+		slog.Warn("clear login failures", "error", err, "user_id", userID)
+	}
+	handler.setSessionCookie(w, token, expiresAt)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (handler *Handler) checkOAuthChallenge(w http.ResponseWriter, err error) bool {
+	switch {
+	case err == nil:
+		return true
+	case errors.Is(err, ErrNotFound):
+		handler.setOAuthTwoFactorCookie(w, "", -1)
+		writeError(w, http.StatusUnauthorized, "oauth challenge expired")
+	default:
+		slog.Error("verify oauth two-factor challenge", "error", err)
+		writeError(w, http.StatusInternalServerError, "unable to sign in")
+	}
+	return false
 }
 
 // oauthUser maps a provider identity onto a local account: an existing
@@ -198,7 +302,7 @@ func sanitizeRedirectPath(raw string) string {
 		!strings.HasPrefix(raw, "/") ||
 		strings.HasPrefix(raw, "//") ||
 		strings.HasPrefix(raw, "/\\") ||
-		strings.ContainsAny(raw, "\\\r\n") {
+		strings.ContainsAny(raw, "\\\t\r\n") {
 		return "/projects"
 	}
 	return raw

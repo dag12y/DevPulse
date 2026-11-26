@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
-import { ApiError, resendVerification } from "@/lib/api";
+import { ApiError, completeOAuthTwoFactor, resendVerification } from "@/lib/api";
 import { safeNext } from "@/lib/paths";
 import AuthShell from "@/components/ui/AuthShell";
 import Button from "@/components/ui/Button";
@@ -14,6 +14,62 @@ import OAuthButtons from "@/components/ui/OAuthButtons";
 import { friendlyAuthError, friendlyOAuthError } from "@/components/ui/auth-errors";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function OAuthTwoFactorForm({ next }: { next: string }) {
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [expired, setExpired] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const loginHref = next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`;
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    if (!/^\d{6}$/.test(code)) {
+      setError("Enter the 6-digit code from your authenticator app.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await completeOAuthTwoFactor(code);
+      // Reinitialize auth and workspace state using the newly set cookie.
+      window.location.assign(new URL(next, window.location.origin));
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (message === "oauth challenge expired") {
+        setExpired(true);
+        setError("This sign-in request expired. Go back to sign in again.");
+      } else {
+        setError(friendlyAuthError(message, "Sign in failed. Please try again."));
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthShell
+      title="Verify your sign-in"
+      subtitle="Enter the code from your authenticator app to continue."
+      footer={<Link className="font-semibold text-primary hover:underline" href={loginHref}>Back to sign in</Link>}
+    >
+      <form onSubmit={submit} noValidate className="space-y-4">
+        <TextField
+          label="Authentication code"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          autoFocus
+          value={code}
+          onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
+          error={error}
+          required
+        />
+        <Button loading={busy} disabled={expired}>Verify and sign in</Button>
+      </form>
+    </AuthShell>
+  );
+}
 
 function LoginForm() {
   const { user, loading: authLoading, login } = useAuth();
@@ -71,10 +127,11 @@ function LoginForm() {
     setBusy(true);
     try {
       await login(trimmed, password, needs2FA ? totpCode : undefined);
-      router.push(next);
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
-      if (err instanceof ApiError && err.status === 403) setNeedsVerification(true);
+      if (err instanceof ApiError && err.status === 403 && message === "email address not verified") {
+        setNeedsVerification(true);
+      }
       // The API asks for the second factor once the password checks out.
       // Reveal the field (with no banner) instead of quoting the raw
       // server string at the user.
@@ -109,7 +166,9 @@ function LoginForm() {
     }
   };
 
-  const registerHref = next && next !== "/" ? `/register?next=${encodeURIComponent(next)}` : "/register";
+  if (searchParams.get("oauth_2fa") === "1") return <OAuthTwoFactorForm next={next} />;
+
+  const registerHref = next !== "/" ? `/register?next=${encodeURIComponent(next)}` : "/register";
 
   return (
     <AuthShell

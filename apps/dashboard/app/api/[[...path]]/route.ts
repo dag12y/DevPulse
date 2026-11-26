@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { SESSION_COOKIE, SESSION_COOKIE_FALLBACK } from "@/lib/paths";
+import { OAUTH_TWO_FACTOR_COOKIES, OAUTH_TWO_FACTOR_PATH, SESSION_COOKIE, SESSION_COOKIE_FALLBACK } from "@/lib/paths";
 
 /**
  * Backend-for-frontend proxy: the browser only ever calls same-origin
@@ -8,7 +8,7 @@ import { SESSION_COOKIE, SESSION_COOKIE_FALLBACK } from "@/lib/paths";
  * Why: the session lives in an HttpOnly cookie the JS bundle cannot read
  * (the API issues it, we pass Set-Cookie through), so XSS cannot exfiltrate
  * a credential the way the old localStorage token allowed. Same-origin
- * calls also remove CORS/credentials friction and let middleware.ts guard
+ * calls also remove CORS/credentials friction and let proxy.ts guard
  * routes before the app boots.
  */
 
@@ -79,6 +79,13 @@ async function proxy(request: NextRequest, { params }: RouteContext): Promise<Ne
   }
   const clientIP = clientIPFrom(request);
   if (clientIP) headers.set("X-Real-IP", clientIP);
+  if (upstreamPath === OAUTH_TWO_FACTOR_PATH) {
+    const cookies = OAUTH_TWO_FACTOR_COOKIES.flatMap((name) => {
+      const cookie = request.cookies.get(name);
+      return cookie?.value ? [`${name}=${encodeURIComponent(cookie.value)}`] : [];
+    });
+    if (cookies.length > 0) headers.set("Cookie", cookies.join("; "));
+  }
   const session = readSessionCookie(request);
   const authorization = request.headers.get("authorization");
   if (authorization) {

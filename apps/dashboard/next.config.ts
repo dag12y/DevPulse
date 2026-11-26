@@ -17,7 +17,7 @@ function trackerVersion(): string {
 }
 
 // Baseline headers for the dashboard. The nonce-based CSP itself is emitted
-// per-request by middleware.ts (it needs a fresh nonce on every response);
+// per-request by proxy.ts (it needs a fresh nonce on every response);
 // these are the static complements the API already sets for itself.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

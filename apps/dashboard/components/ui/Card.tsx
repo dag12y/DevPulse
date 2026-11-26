@@ -4,12 +4,40 @@ interface CardProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode;
   className?: string;
   as?: ElementType;
+  shadow?: "sm" | "md" | "lg" | "none";
+  border?: "default" | "thin" | "thick";
 }
 
-export default function Card({ children, className = "", as, ...rest }: CardProps) {
+const shadowStyles = {
+  sm: "shadow-sm",
+  md: "shadow-md",
+  lg: "shadow-lg",
+  none: "shadow-none",
+};
+
+const borderStyles = {
+  default: "border",
+  thin: "border-t",
+  thick: "border-b",
+} as const;
+
+export default function Card({
+  children,
+  className = "",
+  as = "div",
+  shadow = "md",
+  border = "default",
+  ...rest
+}: CardProps) {
   const Tag = as ?? "div";
+  const shadowClass = shadowStyles[shadow];
+  const borderClass = borderStyles[border];
+
   return (
-    <Tag className={`rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm shadow-zinc-950/5 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-none ${className}`} {...rest}>
+    <Tag
+      className={`${borderClass} rounded-xl bg-card p-6 shadow-sm ${shadowClass} ${className}`}
+      {...rest}
+    >
       {children}
     </Tag>
   );

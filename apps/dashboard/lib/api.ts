@@ -1,4 +1,4 @@
-import { isPublicPath, safeNext } from "@/lib/paths";
+import { isPublicPath, OAUTH_TWO_FACTOR_PATH, safeNext } from "@/lib/paths";
 
 // All dashboard calls go through the same-origin BFF proxy (app/api),
 // which injects the HttpOnly session cookie as a Bearer token for the Go
@@ -224,6 +224,10 @@ function withProject(path: string, projectId?: string): string {
   return `${path}${separator}project_id=${encodeURIComponent(projectId)}`;
 }
 
+export function getTrackingStatus(projectId: string, signal: AbortSignal): Promise<{ has_page_views: boolean }> {
+  return fetchAPI(withProject("/v1/analytics/tracking-status", projectId), { cache: "no-store", signal });
+}
+
 export interface ReportRange {
   days?: number;
   start_date?: string;
@@ -377,6 +381,13 @@ export interface OAuthProviders {
 /** Which social providers the API has credentials for; the buttons hide when none. */
 export function getOAuthProviders(): Promise<OAuthProviders> {
   return fetchAPI<OAuthProviders>("/v1/auth/oauth/providers");
+}
+
+export function completeOAuthTwoFactor(code: string): Promise<void> {
+  return fetchAPI<void>(OAUTH_TWO_FACTOR_PATH, {
+    method: "POST",
+    body: JSON.stringify({ code }),
+  });
 }
 
 /**

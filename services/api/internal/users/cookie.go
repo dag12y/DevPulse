@@ -56,3 +56,22 @@ func (handler *Handler) sessionCookieName() string {
 	}
 	return sessionCookieName
 }
+
+func (handler *Handler) oauthTwoFactorCookieName() string {
+	if handler.secureCookies {
+		return "__Host-dp_oauth_2fa"
+	}
+	return "dp_oauth_2fa"
+}
+
+func (handler *Handler) setOAuthTwoFactorCookie(w http.ResponseWriter, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     handler.oauthTwoFactorCookieName(),
+		Value:    value,
+		Path:     "/",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   handler.secureCookies,
+		SameSite: http.SameSiteStrictMode,
+	})
+}

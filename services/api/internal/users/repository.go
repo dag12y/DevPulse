@@ -324,9 +324,8 @@ func (repository *Repository) DisableUserTOTP(ctx context.Context, userID string
 	return nil
 }
 
-// CreateAuthToken stores a hashed email token, replacing any previous
-// token of the same kind for the same user: at most one live link per
-// purpose, so an old mail can never out-race a newer one.
+// CreateAuthToken stores a hashed token, replacing previous tokens of
+// the same kind for the same user.
 func (repository *Repository) CreateAuthToken(ctx context.Context, userID, kind, tokenHash string, expiresAt time.Time) error {
 	_, err := repository.pool.Exec(ctx,
 		`WITH replaced AS (
@@ -339,6 +338,21 @@ func (repository *Repository) CreateAuthToken(ctx context.Context, userID, kind,
 		return fmt.Errorf("create auth token: %w", err)
 	}
 	return nil
+}
+
+func (repository *Repository) FindAuthToken(ctx context.Context, kind, tokenHash string, now time.Time) (string, error) {
+	var userID string
+	err := repository.pool.QueryRow(ctx,
+		`SELECT user_id::text FROM auth_tokens
+		  WHERE token_hash = $1 AND kind = $2 AND expires_at > $3`,
+		tokenHash, kind, now).Scan(&userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("find auth token: %w", err)
+	}
+	return userID, nil
 }
 
 // ConsumeAuthToken atomically deletes a live token and returns its

@@ -72,6 +72,23 @@ func (handler *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusAccepted, map[string]bool{"accepted": true})
 }
 
+func (handler *Handler) TrackingStatus(w http.ResponseWriter, r *http.Request) {
+	workspaceID, ok := auth.WorkspaceFromContext(r.Context())
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	hasPageViews, err := handler.service.HasPageViews(r.Context(), workspaceID, r.URL.Query().Get("project_id"))
+	if err != nil {
+		writeQueryError(w, "check tracking status", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, struct {
+		HasPageViews bool `json:"has_page_views"`
+	}{HasPageViews: hasPageViews})
+}
+
 func (handler *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 	workspaceID, ok := auth.WorkspaceFromContext(r.Context())
 	if !ok {

@@ -78,6 +78,10 @@ jobs:
         run: pnpm --filter dashboard lint
       - name: Dashboard production build
         run: pnpm --filter dashboard build
+      - name: Install Chromium for dashboard tests
+        run: pnpm --filter dashboard exec playwright install --with-deps chromium
+      - name: Dashboard browser smoke tests
+        run: pnpm --filter dashboard test:e2e
 
   docker:
     name: Production image builds

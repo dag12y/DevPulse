@@ -17,6 +17,7 @@ type Repository interface {
 	Countries(context.Context, string, string, ReportRange, time.Time) ([]Country, error)
 	Devices(context.Context, string, string, ReportRange, time.Time) (Devices, error)
 	Realtime(context.Context, string, string) (Realtime, error)
+	HasPageViews(context.Context, string, string) (bool, error)
 }
 
 type Service struct {
@@ -182,4 +183,17 @@ func validateTrackingFilter(trackingID string) error {
 		return fmt.Errorf("project_id must be a valid tracking ID")
 	}
 	return nil
+}
+
+func (service *Service) HasPageViews(ctx context.Context, workspaceID, trackingID string) (bool, error) {
+	if workspaceID == "" {
+		return false, &ValidationError{err: fmt.Errorf("authentication required")}
+	}
+	if trackingID == "" {
+		return false, &ValidationError{err: fmt.Errorf("project_id is required")}
+	}
+	if err := validateTrackingFilter(trackingID); err != nil {
+		return false, &ValidationError{err: err}
+	}
+	return service.repository.HasPageViews(ctx, workspaceID, trackingID)
 }

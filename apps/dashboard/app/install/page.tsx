@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { getTrackingStatus } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
 import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
@@ -9,6 +10,44 @@ import PageHeader from "@/components/ui/PageHeader";
 const INGEST_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const TRACKER_URL =
   process.env.NEXT_PUBLIC_TRACKER_URL || `${INGEST_URL}/analytics.js`;
+
+function TrackingStatus({ trackingId }: { trackingId: string }) {
+  const [status, setStatus] = useState<"checking" | "waiting" | "received" | "error">("checking");
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      try {
+        const result = await getTrackingStatus(trackingId, controller.signal);
+        if (controller.signal.aborted) return;
+        if (result.has_page_views) {
+          setStatus("received");
+          return;
+        }
+        setStatus("waiting");
+      } catch {
+        if (controller.signal.aborted) return;
+        setStatus("error");
+      }
+      timer = setTimeout(check, 5000);
+    }
+    void check();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [trackingId]);
+
+  return (
+    <p role="status" className="mt-2 text-zinc-700 dark:text-zinc-300">
+      {status === "checking" && "Checking for page views."}
+      {status === "waiting" && "Waiting for a page view. Open your site with the tracker installed."}
+      {status === "received" && "Page view received. Tracking is working for this project."}
+      {status === "error" && "Couldn’t check for page views. Retrying shortly."}
+    </p>
+  );
+}
 
 export default function InstallPage() {
   const { projects, selectedProject, selectedTrackingId, selectProject } = useProject();
@@ -142,6 +181,11 @@ export default function InstallPage() {
 
       <Card className="text-sm">
         <h3 className="font-semibold text-zinc-900 dark:text-white">Verify</h3>
+        {selectedProject ? (
+          <TrackingStatus key={selectedProject.tracking_id} trackingId={selectedProject.tracking_id} />
+        ) : (
+          <p className="mt-2"><Link href="/projects" className="text-primary underline">Create a project</Link> to check for page views.</p>
+        )}
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-zinc-600 dark:text-zinc-400">
           <li>Deploy the tag to a domain in this project&apos;s allowed domains.</li>
           <li>Visit the site, then open Real-time — you should appear within seconds.</li>

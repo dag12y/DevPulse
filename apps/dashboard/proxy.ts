@@ -16,7 +16,7 @@ function hasSessionCookie(request: NextRequest): boolean {
   );
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const isAPI = pathname === "/api" || pathname.startsWith("/api/");
 
@@ -29,14 +29,17 @@ export function middleware(request: NextRequest) {
       return NextResponse.json({ error: "cross-origin request rejected" }, { status: 403 });
     }
     const origin = request.headers.get("origin");
-    if (origin && origin !== request.nextUrl.origin) {
+    // Next may normalize a loopback host in nextUrl. The browser's
+    // Origin uses the public Host, including the port.
+    const host = request.headers.get("host") ?? request.nextUrl.host;
+    const protocol = request.headers.get("x-forwarded-proto") === "https" ? "https:" : request.nextUrl.protocol;
+    if (origin && origin !== `${protocol}//${host}`) {
       return NextResponse.json({ error: "cross-origin request rejected" }, { status: 403 });
     }
   }
 
   // Route guard for top-level page loads. Cookie presence only — real
-  // validation happens server-side on the first /api call (middleware
-  // cannot reach the database from the edge runtime). SPA navigations and
+  // validation happens server-side on the first /api call. SPA navigations and
   // expired-but-present cookies are handled by the AppShell guard after
   // /v1/auth/me resolves. /api is excluded: those responses are JSON or
   // redirects (the OAuth start bounce), not dashboard pages, and the API
@@ -51,12 +54,7 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  // Edge-safe nonce: Buffer is a Node API and not available in the
-  // middleware runtime, so build base64 from Web Crypto randomness.
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  const nonce = btoa(binary);
+  const nonce = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64");
   const isDev = process.env.NODE_ENV !== "production";
 
   const csp = [
@@ -80,6 +78,7 @@ export function middleware(request: NextRequest) {
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
+  requestHeaders.set("Content-Security-Policy", csp);
 
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);

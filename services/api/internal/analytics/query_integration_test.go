@@ -5,13 +5,51 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/dag12y/devpulse/internal/auth"
 	"github.com/dag12y/devpulse/internal/database"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+func TestTrackingStatusFollowsProjectIngestion(t *testing.T) {
+	pool := testDatabase(t)
+	repo := NewRepository(pool)
+	handler := NewHandler(NewService(repo))
+	ctx := context.Background()
+	project := seedProjectWithTimezone(t, ctx, pool, "UTC")
+	other := seedProjectWithTimezone(t, ctx, pool, "UTC")
+	check := func(workspaceID, trackingID string, status int, body string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/v1/analytics/tracking-status?project_id="+trackingID, nil)
+		req = req.WithContext(auth.WithAuth(req.Context(), workspaceID, auth.RoleViewer))
+		recorder := httptest.NewRecorder()
+		handler.TrackingStatus(recorder, req)
+		if recorder.Code != status || !strings.Contains(recorder.Body.String(), body) {
+			t.Fatalf("status=%d body=%s, want %d and %s", recorder.Code, recorder.Body.String(), status, body)
+		}
+	}
+	check(project.workspaceID, "", http.StatusBadRequest, "project_id is required")
+	check(other.workspaceID, project.trackingID, http.StatusNotFound, "")
+	check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":false`)
+	now := time.Now().UTC()
+	bot := seedEvent(t, project.trackingID, "bot", now, "/")
+	bot.Enrichment.IsBot = true
+	if err := repo.Ingest(ctx, bot, "example.com"); err != nil {
+		t.Fatal(err)
+	}
+	check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":false`)
+	if err := repo.Ingest(ctx, seedEvent(t, project.trackingID, "human", now, "/"), "example.com"); err != nil {
+		t.Fatal(err)
+	}
+	check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":true`)
+	check(other.workspaceID, other.trackingID, http.StatusOK, `"has_page_views":false`)
+}
 
 // testDatabase connects to an isolated test database and applies all
 // migrations. It skips when Postgres is unavailable so unit-test runs

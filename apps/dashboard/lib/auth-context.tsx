@@ -118,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSelectedWorkspaceID(null);
       // Deliberate full reload: drops every cached report and provider
       // state along with the revoked session. AppShell would redirect
-      // anyway, but this also re-runs the middleware cookie check.
+      // anyway, but this also re-runs the route guard's cookie check.
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign("/login");
     }

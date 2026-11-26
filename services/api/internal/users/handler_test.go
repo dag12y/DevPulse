@@ -47,6 +47,7 @@ type stubStore struct {
 	enableUserTOTP     func(context.Context, string) error
 	disableUserTOTP    func(context.Context, string) error
 	createAuthToken    func(context.Context, string, string, string, time.Time) error
+	findAuthToken      func(context.Context, string, string, time.Time) (string, error)
 	consumeAuthToken   func(context.Context, string, string, time.Time) (string, error)
 	setEmailVerified   func(context.Context, string) error
 	updatePassword     func(context.Context, string, string) error
@@ -149,6 +150,9 @@ func (s *stubStore) DisableUserTOTP(ctx context.Context, userID string) error {
 }
 func (s *stubStore) CreateAuthToken(ctx context.Context, userID, kind, hash string, expires time.Time) error {
 	return s.createAuthToken(ctx, userID, kind, hash, expires)
+}
+func (s *stubStore) FindAuthToken(ctx context.Context, kind, hash string, now time.Time) (string, error) {
+	return s.findAuthToken(ctx, kind, hash, now)
 }
 func (s *stubStore) ConsumeAuthToken(ctx context.Context, kind, hash string, now time.Time) (string, error) {
 	return s.consumeAuthToken(ctx, kind, hash, now)

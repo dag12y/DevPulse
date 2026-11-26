@@ -69,6 +69,8 @@ tracker skips tracking instead of posting to a guessed host.
 
 ## Page Views
 
+After installing the tag, visit your site and open **Install** in the dashboard. The **Verify** section checks for a page view in the selected project. The **Open Overview** link takes you to the report.
+
 The initial MVP primarily tracks page views. Each event includes:
 
 - Event ID and type, project ID, visitor ID, session ID, timestamp, SDK version
