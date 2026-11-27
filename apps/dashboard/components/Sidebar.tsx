@@ -90,6 +90,15 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
     ),
   },
   {
+    href: "/funnels",
+    label: "Funnels",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0">
+        <path d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
+      </svg>
+    ),
+  },
+  {
     href: "/projects",
     label: "Projects",
     icon: (
