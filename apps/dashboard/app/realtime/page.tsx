@@ -96,6 +96,7 @@ export default function RealtimePage() {
         rows={realtime?.pages ?? []}
         rowKey={(page) => page.path}
         csvFilename="realtime-pages"
+        includeDateRange={false}
         searchPlaceholder="Search current pages…"
         emptyMessage="Nobody online right now."
         defaultSortKey="visitors"

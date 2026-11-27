@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { downloadCSV, toCSV } from "@/lib/csv";
+import { downloadCSV, reportCSVFilename, toCSV } from "@/lib/csv";
+import { useProject } from "@/lib/project-context";
 import Card from "@/components/ui/Card";
 
 export interface ReportColumn<T> {
@@ -19,6 +20,7 @@ interface ReportTableProps<T> {
   rowKey: (row: T) => string;
   searchPlaceholder: string;
   csvFilename: string;
+  includeDateRange?: boolean;
   emptyMessage: string;
   defaultSortKey?: string;
   pageSize?: number;
@@ -35,10 +37,17 @@ export default function ReportTable<T>({
   rowKey,
   searchPlaceholder,
   csvFilename,
+  includeDateRange = true,
   emptyMessage,
   defaultSortKey,
   pageSize = PAGE_SIZE_DEFAULT,
 }: ReportTableProps<T>) {
+  const { selectedProject, customRange, presetDays } = useProject();
+  const exportFilename = reportCSVFilename(
+    csvFilename,
+    selectedProject?.name,
+    includeDateRange ? customRange ?? presetDays : undefined,
+  );
   const [query, setQuery] = useState("");
   const [sortKey, setSortKey] = useState<string | null>(defaultSortKey ?? null);
   const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
@@ -105,7 +114,7 @@ export default function ReportTable<T>({
           />
           <button
             type="button"
-            onClick={() => downloadCSV(csvFilename, toCSV(columns, sorted))}
+            onClick={() => downloadCSV(exportFilename, toCSV(columns, sorted))}
             disabled={sorted.length === 0}
             className="rounded-lg border border-border px-3 py-2 text-sm font-bold text-foreground hover:bg-secondary disabled:opacity-50"
           >
