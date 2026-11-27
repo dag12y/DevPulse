@@ -8,6 +8,7 @@ import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
+import TextField from "@/components/ui/TextField";
 
 const RETENTION_OPTIONS = [
   { value: 30, label: "30 days" },
@@ -144,6 +145,23 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
 export default function ProjectsPage() {
   const { projects, selectedTrackingId, selectProject, refresh } = useProject();
   const [showForm, setShowForm] = useState(false);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("all");
+
+  const query = search.trim().toLowerCase();
+  const isFiltered = query !== "" || status !== "all";
+  const visibleProjects = projects.filter((project) => {
+    const matchesStatus = status === "all" || project.enabled === (status === "active");
+    const matchesSearch =
+      !query || project.name.toLowerCase().includes(query) ||
+      project.allowed_domains.some((domain) => domain.toLowerCase().includes(query));
+    return matchesStatus && matchesSearch;
+  });
+
+  function clearFilters() {
+    setSearch("");
+    setStatus("all");
+  }
 
   return (
     <div className="page-content space-y-7">
@@ -170,14 +188,52 @@ export default function ProjectsPage() {
           onCancel={() => setShowForm(false)}
           onCreated={(trackingId) => {
             setShowForm(false);
+            clearFilters();
             selectProject(trackingId);
             refresh();
           }}
         />
       )}
 
+      {projects.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 w-full sm:max-w-sm">
+              <TextField
+                label="Search projects"
+                type="search"
+                placeholder="Name or domain"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-bold">Tracking status</span>
+              <select
+                className={inputClass}
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option value="all">All statuses</option>
+                <option value="active">Active</option>
+                <option value="disabled">Disabled</option>
+              </select>
+            </label>
+            {isFiltered && (
+              <Button type="button" variant="ghost" fullWidth={false} onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+          <p role="status" className="text-sm text-muted-foreground">
+            {visibleProjects.length === 0 ? "No projects match. Try a different name, domain, or status." :
+              isFiltered ? `Showing ${visibleProjects.length} of ${projects.length} projects` : ""}
+          </p>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {projects.map((project) => {
+        {visibleProjects.map((project) => {
           const isSelected = project.tracking_id === selectedTrackingId;
           return (
             <Card
