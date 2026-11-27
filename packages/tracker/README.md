@@ -1,6 +1,6 @@
 # DevPulse Tracker
 
-A small, privacy-conscious browser tracker that sends page views to the DevPulse API.
+A small, privacy-conscious browser tracker that sends page views and custom events to the DevPulse API.
 
 ## Install on a website
 
@@ -9,7 +9,7 @@ Prefer the versioned bundle (immutable, cacheable for a year):
 ```html
 <script
   defer
-  src="https://analytics.example.com/analytics-0.2.0.js"
+  src="https://analytics.example.com/analytics-0.3.0.js"
   data-project="dp_your_project_id"
 ></script>
 ```
@@ -21,6 +21,18 @@ Prefer the versioned bundle (immutable, cacheable for a year):
 ```
 
 The development default is `http://localhost:5000/v1/analytics/events`.
+
+## Track a custom event
+
+Call the tracker after the action succeeds:
+
+```js
+window.devpulse?.track("signup_completed");
+```
+
+Use a fixed event name with up to 64 lowercase letters, numbers, or underscores. Start the name with a letter. Custom events only store the pathname and event metadata required for session attribution. Leave personal information out of event names and paths. Events require a page view for the same project and visitor in the preceding 30 minutes.
+
+Use tracker 0.3.0 or newer for custom events. The earlier versioned script still records page views.
 
 ## Build and test
 

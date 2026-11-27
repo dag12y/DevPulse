@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -30,11 +31,19 @@ var (
 	ErrUnknownProject  = errors.New("unknown project")
 	ErrDisabledProject = errors.New("disabled project")
 	ErrDuplicateEvent  = errors.New("duplicate event")
+	ErrNoActiveSession = errors.New("no active page-view session")
 )
+
+var customEventNamePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+func ValidEventName(name string) bool {
+	return customEventNamePattern.MatchString(name)
+}
 
 type Event struct {
 	EventID   string    `json:"event_id"`
 	Type      string    `json:"type"`
+	Name      string    `json:"name,omitempty"`
 	ProjectID string    `json:"project_id"`
 	VisitorID string    `json:"visitor_id"`
 	SessionID string    `json:"session_id"`
@@ -79,8 +88,8 @@ func (event *Event) Validate(now time.Time) error {
 	if err := id.Scan(event.EventID); err != nil {
 		return errors.New("event_id must be a UUID")
 	}
-	if event.Type != "page_view" {
-		return errors.New("type must be page_view")
+	if event.Type != "page_view" && event.Type != "custom_event" {
+		return errors.New("type must be page_view or custom_event")
 	}
 	if !strings.HasPrefix(event.ProjectID, "dp_") || len(event.ProjectID) > 64 {
 		return errors.New("project_id must be a valid tracking ID")
@@ -96,6 +105,19 @@ func (event *Event) Validate(now time.Time) error {
 	}
 	if event.Timestamp.IsZero() || event.Timestamp.Before(now.Add(-maxEventAge)) || event.Timestamp.After(now.Add(maxFutureSkew)) {
 		return errors.New("timestamp is outside the accepted event window")
+	}
+	if event.Type == "custom_event" {
+		if !ValidEventName(event.Name) {
+			return errors.New("name must start with a lowercase letter and contain at most 64 lowercase letters, numbers, or underscores")
+		}
+		if !strings.HasPrefix(event.Page.Path, "/") || len(event.Page.Path) > maxPathLength ||
+			strings.ContainsAny(event.Page.Path, "?#\r\n\t\x00") {
+			return errors.New("page.path must be a path without a query or fragment, at most 1024 bytes")
+		}
+		return nil
+	}
+	if event.Name != "" {
+		return errors.New("name is only supported for custom events")
 	}
 	if err := validatePage(event.Page); err != nil {
 		return err
