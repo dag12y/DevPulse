@@ -69,6 +69,9 @@ func (handler *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
 		case errors.Is(err, ErrOriginNotAllowed):
 			metrics.AddIngested("forbidden")
 			writeError(w, http.StatusForbidden, "origin not allowed for this project")
+		case errors.Is(err, ErrNoActiveSession):
+			metrics.AddIngested("invalid")
+			writeError(w, http.StatusConflict, "no active page-view session")
 		case errors.Is(err, ErrDuplicateEvent):
 			metrics.AddIngested("accepted")
 			writeJSON(w, http.StatusAccepted, map[string]bool{"accepted": true})

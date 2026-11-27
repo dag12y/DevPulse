@@ -36,6 +36,16 @@ func (repository *PostgresRepository) Ingest(ctx context.Context, event Event, o
 		return ErrOriginNotAllowed
 	}
 
+	if event.Type == "custom_event" {
+		if err := insertCustomEvent(ctx, tx, projectID, event); err != nil {
+			return err
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return fmt.Errorf("commit custom event transaction: %w", err)
+		}
+		return nil
+	}
+
 	var duplicate bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM analytics_page_views WHERE event_id = $1)`, event.EventID).Scan(&duplicate); err != nil {
 		return fmt.Errorf("check duplicate event: %w", err)
@@ -75,6 +85,57 @@ func (repository *PostgresRepository) Ingest(ctx context.Context, event Event, o
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit event transaction: %w", err)
+	}
+	return nil
+}
+
+func insertCustomEvent(ctx context.Context, tx pgx.Tx, projectID string, event Event) error {
+	// Deduplicate before matching the session so a retry remains successful even
+	// when the originating page view has aged out during retention.
+	var duplicate bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM analytics_events WHERE project_id = $1 AND event_id = $2
+	)`, projectID, event.EventID).Scan(&duplicate)
+	if err != nil {
+		return fmt.Errorf("check duplicate custom event: %w", err)
+	}
+	if duplicate {
+		return ErrDuplicateEvent
+	}
+
+	// Match an existing page-view session. A later page view may already have
+	// updated last_seen_at, so anchor attribution to a preceding page view.
+	var sessionID, visitorID string
+	var sessionIsBot bool
+	err = tx.QueryRow(ctx, `SELECT s.id, v.id, s.is_bot
+		FROM analytics_visitors v
+		JOIN analytics_sessions s ON s.visitor_id = v.id AND s.project_id = v.project_id
+		WHERE v.project_id = $1 AND v.visitor_key = $2
+		  AND EXISTS (
+			SELECT 1 FROM analytics_page_views pv
+			WHERE pv.session_id = s.id AND pv.occurred_at BETWEEN $3 AND $4
+		  )
+		ORDER BY s.started_at DESC, s.id LIMIT 1 FOR KEY SHARE OF s, v`,
+		projectID, event.VisitorID, event.Timestamp.Add(-sessionTimeout), event.Timestamp,
+	).Scan(&sessionID, &visitorID, &sessionIsBot)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNoActiveSession
+	}
+	if err != nil {
+		return fmt.Errorf("find custom event session: %w", err)
+	}
+
+	tag, err := tx.Exec(ctx, `INSERT INTO analytics_events
+		(event_id, project_id, visitor_id, session_id, name, path, occurred_at, is_bot)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		ON CONFLICT (project_id, event_id) DO NOTHING`,
+		event.EventID, projectID, visitorID, sessionID, event.Name, event.Page.Path,
+		event.Timestamp, event.Enrichment.IsBot || sessionIsBot)
+	if err != nil {
+		return fmt.Errorf("insert custom event: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrDuplicateEvent
 	}
 	return nil
 }

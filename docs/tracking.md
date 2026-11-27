@@ -9,7 +9,7 @@ versioned bundle (immutable cache, safe to cache for a year):
 
 ```html
 <script
-  src="https://analytics.example.com/analytics-0.2.0.js"
+  src="https://analytics.example.com/analytics-0.3.0.js"
   data-project="PROJECT_TRACKING_ID"
   defer
 ></script>
@@ -64,7 +64,7 @@ tracker skips tracking instead of posting to a guessed host.
   (`Cache-Control: public, max-age=31536000, immutable`).
   The Docker image bakes the bundle into `/tracker-dist` and sets
   `TRACKER_DIR=/tracker-dist`. Without `TRACKER_DIR` the routes 404.
-- Version reporting: every page view sends `sdk_version` (e.g. `"0.2.0"`).
+- Version reporting: every page view sends `sdk_version` (e.g. `"0.3.0"`).
   The API accepts and ignores it for storage; use it for debugging rollout.
 
 ## Page Views
@@ -79,6 +79,10 @@ The initial MVP primarily tracks page views. Each event includes:
 - UTM parameters
 
 The server enriches an event with country, region, device type, browser, operating system, and bot status.
+
+## Custom Events
+
+After the tracker has loaded, call `window.devpulse?.track("signup_completed")` when the action succeeds. Use a fixed name with up to 64 lowercase letters, numbers, or underscores, starting with a letter. Keep personal data out of names and paths. Custom events carry the event ID, tracker version, project and browser identifiers, timestamp, and pathname. They are stored against an existing page-view session for the same project and visitor. The event requires a page view in the preceding 30 minutes and leaves page-view totals unchanged. A retry with the same event ID counts once per project.
 
 ## Geographic Detection
 
@@ -135,7 +139,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <Script
-          src="https://analytics.example.com/analytics-0.2.0.js"
+          src="https://analytics.example.com/analytics-0.3.0.js"
           data-project="dp_your_project_id"
           strategy="afterInteractive"
         />
@@ -158,7 +162,7 @@ so React Router route changes are tracked. For a custom endpoint:
 ```html
 <script
   defer
-  src="https://analytics.example.com/analytics-0.2.0.js"
+  src="https://analytics.example.com/analytics-0.3.0.js"
   data-project="dp_your_project_id"
   data-endpoint="https://api.example.com/v1/analytics/events"
 ></script>

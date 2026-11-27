@@ -1,8 +1,8 @@
 // Package retention enforces per-project data retention by deleting
 // expired analytics rows. Cutoff per project is now - retention_days:
 //
-//  1. page views older than the cutoff,
-//  2. sessions idle since before the cutoff with no remaining page views,
+//  1. page views and custom events older than the cutoff,
+//  2. sessions idle since before the cutoff with no remaining events,
 //  3. visitors unseen since before the cutoff with no remaining rows.
 //
 // The NOT EXISTS guards make each step safe to re-run and order
@@ -139,6 +139,12 @@ type purged struct {
 func purgeProject(ctx context.Context, pool *pgxpool.Pool, projectID string, cutoff time.Time) (purged, error) {
 	var result purged
 
+	if _, err := pool.Exec(ctx,
+		`DELETE FROM analytics_events WHERE project_id = $1 AND occurred_at < $2`,
+		projectID, cutoff); err != nil {
+		return result, fmt.Errorf("delete custom events: %w", err)
+	}
+
 	pageViews, err := pool.Exec(ctx,
 		`DELETE FROM analytics_page_views WHERE project_id = $1 AND occurred_at < $2`,
 		projectID, cutoff)
@@ -150,7 +156,8 @@ func purgeProject(ctx context.Context, pool *pgxpool.Pool, projectID string, cut
 	sessions, err := pool.Exec(ctx,
 		`DELETE FROM analytics_sessions s
 		  WHERE s.project_id = $1 AND s.last_seen_at < $2
-		  AND NOT EXISTS (SELECT 1 FROM analytics_page_views pv WHERE pv.session_id = s.id)`,
+		  AND NOT EXISTS (SELECT 1 FROM analytics_page_views pv WHERE pv.session_id = s.id)
+		  AND NOT EXISTS (SELECT 1 FROM analytics_events e WHERE e.session_id = s.id)`,
 		projectID, cutoff)
 	if err != nil {
 		return result, fmt.Errorf("delete sessions: %w", err)
@@ -161,7 +168,8 @@ func purgeProject(ctx context.Context, pool *pgxpool.Pool, projectID string, cut
 		`DELETE FROM analytics_visitors v
 		  WHERE v.project_id = $1 AND v.last_seen_at < $2
 		  AND NOT EXISTS (SELECT 1 FROM analytics_sessions s WHERE s.visitor_id = v.id)
-		  AND NOT EXISTS (SELECT 1 FROM analytics_page_views pv WHERE pv.visitor_id = v.id)`,
+		  AND NOT EXISTS (SELECT 1 FROM analytics_page_views pv WHERE pv.visitor_id = v.id)
+		  AND NOT EXISTS (SELECT 1 FROM analytics_events e WHERE e.visitor_id = v.id)`,
 		projectID, cutoff)
 	if err != nil {
 		return result, fmt.Errorf("delete visitors: %w", err)

@@ -155,7 +155,7 @@ test("fetch failure retries with bounded attempts then stops", async () => {
 
 test("beacon success never touches fetch", () => {
   let fetchCalls = 0;
-  sendEvent("https://api.test/events", {} as never, { sendBeacon: () => true } as unknown as Navigator, (() => { fetchCalls += 1; return Promise.resolve(new Response()); }) as typeof fetch);
+  sendEvent("https://api.test/events", { type: "page_view" } as never, { sendBeacon: () => true } as unknown as Navigator, (() => { fetchCalls += 1; return Promise.resolve(new Response()); }) as typeof fetch);
   assert.equal(fetchCalls, 0);
 });
 
@@ -188,5 +188,58 @@ test("tracker skips tracking when respectDNT is enabled and browser has DNT acti
 
   const tracker = createTracker({ projectId: "dp_test", endpoint: "https://api.test/events", respectDNT: true }, document, window);
   tracker.trackPageView();
+  tracker.track("signup_completed");
   assert.equal(beaconCount, 0);
+});
+
+test("early custom events reuse page view identity without query values", (t) => {
+  const payloads: Record<string, unknown>[] = [];
+  const scheduled: (() => void)[] = [];
+  t.mock.method(globalThis, "fetch", (_url: string, options: RequestInit) => {
+    payloads.push(JSON.parse(String(options.body)));
+    return Promise.resolve(new Response(null, { status: 202 }));
+  });
+
+  const location = new URL("https://example.com/signup?email=someone@example.com#hidden");
+  const window = {
+    location,
+    history: { pushState() {}, replaceState() {} },
+    navigator: {
+      language: "en-US",
+      sendBeacon(_url: string, body: string) { payloads.push(JSON.parse(body)); return true; },
+    },
+    screen: { width: 1920, height: 1080 }, innerWidth: 1200, innerHeight: 800,
+    sessionStorage: new MemoryStorage(),
+    addEventListener() {},
+    setTimeout(callback: () => void) { scheduled.push(callback); return 0; },
+  } as unknown as Window;
+  const document = { cookie: "", location, title: "Signup", referrer: "" } as unknown as Document;
+  const tracker = createTracker({ projectId: "dp_test", endpoint: "https://api.test/events" }, document, window);
+  tracker.track("Bad name");
+  tracker.track("signup_completed");
+  scheduled.forEach((callback) => callback());
+
+  assert.equal(payloads.length, 2);
+  const [view, event] = payloads;
+  assert.equal(view.type, "page_view");
+  assert.equal(event.type, "custom_event");
+  assert.equal(event.name, "signup_completed");
+  assert.equal(event.visitor_id, view.visitor_id);
+  assert.equal(event.session_id, view.session_id);
+  assert.ok(String(event.timestamp) > String(view.timestamp));
+  assert.deepEqual(event.page, { path: "/signup" });
+  assert.equal(event.campaign, undefined);
+});
+
+test("custom transport retries a pending page view with the same event ID", async () => {
+  const payloads: string[] = [];
+  const fetcher = (_url: RequestInfo | URL, options?: RequestInit) => {
+    payloads.push(String(options?.body));
+    return Promise.resolve(new Response(null, { status: payloads.length === 1 ? 409 : 202 }));
+  };
+  const event = { type: "custom_event", event_id: "same-id" } as const;
+  sendEvent("https://api.test/events", event as never, {} as Navigator, fetcher, { baseDelayMs: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(payloads.length, 2);
+  assert.equal(payloads[1], payloads[0]);
 });
