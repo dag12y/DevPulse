@@ -138,6 +138,7 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   await mockSession(page);
   let created = false;
   let hasPageViews = false;
+  let lastCustomEventAt: string | null = null;
   await page.route("**/api/v1/analytics/projects", (route) => {
     if (route.request().method() === "POST") {
       expect(route.request().postDataJSON().name).toBe(project.name);
@@ -148,7 +149,14 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   });
   await page.route("**/api/v1/analytics/tracking-status?*", (route) => {
     expect(new URL(route.request().url()).searchParams.get("project_id")).toBe(project.tracking_id);
-    return route.fulfill({ json: { has_page_views: hasPageViews } });
+    return route.fulfill({
+      json: {
+        has_page_views: hasPageViews,
+        enabled: true,
+        last_page_view_at: hasPageViews ? "2026-09-17T11:30:00Z" : null,
+        last_custom_event_at: lastCustomEventAt,
+      },
+    });
   });
 
   await page.goto("/projects");
@@ -161,4 +169,13 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   await expect(page.getByRole("status")).toContainText("Waiting for a page view");
   hasPageViews = true;
   await expect(page.getByRole("status")).toContainText("Page view received", { timeout: 10_000 });
+
+  lastCustomEventAt = "2026-09-17T11:30:01Z";
+  await page.getByRole("button", { name: "Test custom event" }).click();
+  await expect(page.getByRole("status")).toContainText("Waiting for a new custom event");
+  await expect(page.locator("time").last()).toHaveAttribute("datetime", lastCustomEventAt);
+
+  lastCustomEventAt = "2026-09-17T11:30:02Z";
+  await expect(page.getByRole("status")).toContainText("Custom event received", { timeout: 10_000 });
+  await expect(page.locator("time").last()).toHaveAttribute("datetime", lastCustomEventAt);
 });

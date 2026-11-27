@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { getTrackingStatus } from "@/lib/api";
+import { getTrackingStatus, type TrackingStatus as TrackingActivity } from "@/lib/api";
 import { useProject } from "@/lib/project-context";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
@@ -12,41 +12,157 @@ const INGEST_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const TRACKER_URL =
   process.env.NEXT_PUBLIC_TRACKER_URL || `${INGEST_URL}/analytics.js`;
 
+type TestKind = "page-view" | "custom-event";
+type TestState = "starting" | "waiting" | "received" | "expired";
+
+const TEST_DURATION_MS = 60_000;
+const POLL_INTERVAL_MS = 5_000;
+
+const activityTimeFormatter = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "medium",
+});
+
+function activityTime(value: string | null | undefined) {
+  return value ? <time dateTime={value}>{activityTimeFormatter.format(new Date(value))}</time> : "No activity yet";
+}
+
 function TrackingStatus({ trackingId }: { trackingId: string }) {
-  const [status, setStatus] = useState<"checking" | "waiting" | "received" | "error">("checking");
+  const [activity, setActivity] = useState<TrackingActivity | null>(null);
+  const [error, setError] = useState(false);
+  const [test, setTest] = useState<{ kind: TestKind } | null>(null);
+  const [testState, setTestState] = useState<TestState>("starting");
 
   useEffect(() => {
     const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let baseline: string | null | undefined;
+    const deadlineTimer = test ? setTimeout(() => {
+      controller.abort();
+      clearTimeout(timer);
+      if (baseline === undefined) setError(true);
+      setTestState("expired");
+    }, TEST_DURATION_MS) : undefined;
+
     async function check() {
       try {
         const result = await getTrackingStatus(trackingId, controller.signal);
         if (controller.signal.aborted) return;
-        if (result.has_page_views) {
-          setStatus("received");
+        setActivity(result);
+        setError(false);
+
+        if (result.enabled === false) {
+          clearTimeout(deadlineTimer);
           return;
         }
-        setStatus("waiting");
+        if (test) {
+          const latest = (test.kind === "page-view" ? result.last_page_view_at : result.last_custom_event_at) ?? null;
+          if (baseline === undefined) {
+            baseline = latest;
+            setTestState("waiting");
+          } else if (latest && latest !== baseline) {
+            clearTimeout(deadlineTimer);
+            setTestState("received");
+            return;
+          }
+        } else if (result.has_page_views) {
+          return;
+        }
       } catch {
         if (controller.signal.aborted) return;
-        setStatus("error");
+        setError(true);
       }
-      timer = setTimeout(check, 5000);
+
+      timer = setTimeout(check, POLL_INTERVAL_MS);
     }
+
     void check();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(deadlineTimer);
     };
-  }, [trackingId]);
+  }, [trackingId, test]);
+
+  const disabled = activity?.enabled === false;
+  const testRunning = !disabled && test !== null && (testState === "starting" || testState === "waiting");
+  const testLabel = test?.kind === "custom-event" ? "custom event" : "page view";
+
+  let status = "Checking for page views.";
+  if (disabled) {
+    status = "Tracking is disabled. Edit this project in Projects and enable it before testing.";
+  } else if (error) {
+    status = testState === "expired" && test
+      ? "Couldn’t finish the check. Start a new test to retry."
+      : "Couldn’t check tracking activity. Retrying shortly.";
+  } else if (test) {
+    switch (testState) {
+      case "starting":
+        status = "Starting the test.";
+        break;
+      case "waiting":
+        status = test.kind === "custom-event"
+          ? "Waiting for a new custom event. Perform the action that calls the tracker on your site."
+          : "Waiting for a new page view. Open or reload a page on your site.";
+        break;
+      case "received":
+        status = test.kind === "custom-event" ? "Custom event received for this project." : "Page view received for this project.";
+        break;
+      case "expired":
+        status = `No new ${testLabel} arrived during the test. Check the setup steps below, then try again.`;
+        break;
+    }
+  } else if (activity) {
+    status = activity.has_page_views
+      ? "Page view received. Tracking is working for this project."
+      : "Waiting for a page view. Open your site with the tracker installed.";
+  }
+
+  function startTest(kind: TestKind) {
+    setError(false);
+    setTestState("starting");
+    setTest({ kind });
+  }
 
   return (
-    <p role="status" className="mt-4 rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
-      {status === "checking" && "Checking for page views."}
-      {status === "waiting" && "Waiting for a page view. Open your site with the tracker installed."}
-      {status === "received" && "Page view received. Tracking is working for this project."}
-      {status === "error" && "Couldn’t check for page views. Retrying shortly."}
-    </p>
+    <div className="mt-4 space-y-4">
+      <p role="status" className="rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
+        {status}
+      </p>
+      {activity && (
+        <dl className="space-y-2 text-sm">
+          <div>
+            <dt className="font-semibold">Last page view received</dt>
+            <dd className="text-muted-foreground">{activityTime(activity.last_page_view_at)}</dd>
+          </div>
+          <div>
+            <dt className="font-semibold">Last custom event received</dt>
+            <dd className="text-muted-foreground">{activityTime(activity.last_custom_event_at)}</dd>
+          </div>
+        </dl>
+      )}
+      {disabled ? (
+        <Link className="text-sm font-bold text-primary underline" href="/projects">Open Projects</Link>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" fullWidth={false} disabled={testRunning} onClick={() => startTest("page-view")}>
+            Test page view
+          </Button>
+          <Button type="button" variant="outline" size="sm" fullWidth={false} disabled={testRunning} onClick={() => startTest("custom-event")}>
+            Test custom event
+          </Button>
+        </div>
+      )}
+      <details open={testState === "expired" || undefined} className="text-sm text-muted-foreground">
+        <summary className="cursor-pointer font-semibold text-foreground">Troubleshoot tracking</summary>
+        <ul className="mt-2 list-disc space-y-1 pl-5">
+          <li>Confirm the published snippet uses this project’s tracking ID.</li>
+          <li>If the project restricts domains, make sure your site’s hostname is allowed.</li>
+          <li>Try a browser without a tracker blocker and reload the page.</li>
+          <li>For custom events, load a tracked page first, then confirm the action calls <code>window.devpulse.track(&quot;signup_completed&quot;)</code> with your event name.</li>
+        </ul>
+      </details>
+    </div>
   );
 }
 

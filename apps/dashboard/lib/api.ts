@@ -224,7 +224,14 @@ function withProject(path: string, projectId?: string): string {
   return `${path}${separator}project_id=${encodeURIComponent(projectId)}`;
 }
 
-export function getTrackingStatus(projectId: string, signal: AbortSignal): Promise<{ has_page_views: boolean }> {
+export interface TrackingStatus {
+  has_page_views: boolean;
+  enabled: boolean;
+  last_page_view_at: string | null;
+  last_custom_event_at: string | null;
+}
+
+export function getTrackingStatus(projectId: string, signal: AbortSignal): Promise<TrackingStatus> {
   return fetchAPI(withProject("/v1/analytics/tracking-status", projectId), { cache: "no-store", signal });
 }
 
