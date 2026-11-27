@@ -7,6 +7,7 @@ import { useProject } from "@/lib/project-context";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
+import TextField from "@/components/ui/TextField";
 
 const INGEST_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
 const TRACKER_URL =
@@ -166,6 +167,64 @@ function TrackingStatus({ trackingId }: { trackingId: string }) {
   );
 }
 
+const EVENT_NAME_PATTERN = /^[a-z][a-z0-9_]{0,63}$/;
+const EVENT_NAME_HINT = "Start with a lowercase letter. Use up to 64 lowercase letters, numbers, or underscores.";
+
+function CustomEventSetup() {
+  const [eventName, setEventName] = useState("signup_completed");
+  const [copyResult, setCopyResult] = useState<{ snippet: string; message: string } | null>(null);
+  const valid = EVENT_NAME_PATTERN.test(eventName);
+  const snippet = valid ? `window.devpulse.track(${JSON.stringify(eventName)});` : null;
+
+  async function copyEventCall() {
+    if (!snippet) return;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      setCopyResult({ snippet, message: "Event call copied." });
+    } catch {
+      setCopyResult({ snippet, message: "Couldn’t copy automatically. Select the code and copy it manually." });
+    }
+  }
+
+  return (
+    <Card as="section">
+      <h2 className="section-heading">Track a custom event</h2>
+      <p className="mt-2 text-sm leading-6 text-muted-foreground">
+        Add this JavaScript call after the action succeeds and the tracker has loaded.
+        Use the same event name when creating a goal.
+      </p>
+      <div className="mt-4 max-w-md">
+        <TextField
+          label="Event name"
+          value={eventName}
+          onChange={(event) => {
+            setEventName(event.target.value);
+            setCopyResult(null);
+          }}
+          autoCapitalize="none"
+          spellCheck={false}
+          hint={EVENT_NAME_HINT}
+          error={valid ? null : EVENT_NAME_HINT}
+        />
+      </div>
+      {snippet && (
+        <pre className="mt-4 overflow-x-auto rounded-xl bg-rail p-4 font-mono text-xs leading-6 text-rail-text"><code>{snippet}</code></pre>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button type="button" variant="outline" size="sm" fullWidth={false} disabled={!valid} onClick={copyEventCall}>
+          Copy event call
+        </Button>
+        <p role="status" className="text-sm text-muted-foreground">
+          {copyResult && copyResult.snippet === snippet && copyResult.message}
+        </p>
+      </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        After publishing, select Test custom event above and perform the action on your site.
+      </p>
+    </Card>
+  );
+}
+
 export default function InstallPage() {
   const { projects, selectedProject, selectedTrackingId, selectProject } = useProject();
   const [copied, setCopied] = useState(false);
@@ -264,6 +323,8 @@ export default function InstallPage() {
           </div>
         </Card>
       </div>
+
+      {selectedProject && <CustomEventSetup key={selectedProject.tracking_id} />}
 
       <Card as="section">
         <h2 className="section-heading">Next.js or a React SPA</h2>
