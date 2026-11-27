@@ -11,6 +11,11 @@ import type { ReportRange } from "@/lib/api";
 import FunnelEditor from "./FunnelEditor";
 import FunnelResults from "./FunnelResults";
 
+function readFunnelSelection() {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("funnel") ?? "";
+}
+
 export default function FunnelsPage() {
   const { selectedTrackingId, range } = useProject();
   const { selectedMembership, usingEnvKey } = useAuth();
@@ -19,10 +24,9 @@ export default function FunnelsPage() {
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Funnels" />
-      {selectedTrackingId && (
+      {selectedTrackingId ? (
         <ProjectFunnels key={selectedTrackingId} projectId={selectedTrackingId} range={range} canManage={canManage} />
-      )}
+      ) : <ReportHeader title="Funnels" />}
     </div>
   );
 }
@@ -37,11 +41,19 @@ function ProjectFunnels({
   const [funnels, setFunnels] = useState<Funnel[]>();
   const [listError, setListError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(readFunnelSelection);
   const [editor, setEditor] = useState<{ funnel: Funnel | null }>();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [pending, setPending] = useState(false);
   const [mutationError, setMutationError] = useState("");
+
+  useEffect(() => {
+    function restoreSelection() {
+      setSelectedId(readFunnelSelection());
+    }
+    window.addEventListener("popstate", restoreSelection);
+    return () => window.removeEventListener("popstate", restoreSelection);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -57,6 +69,15 @@ function ProjectFunnels({
 
   const selected = funnels?.find((funnel) => funnel.id === selectedId) ?? funnels?.[0];
 
+  function selectFunnel(id: string) {
+    setSelectedId(id);
+    const url = new URL(window.location.href);
+    if (url.pathname !== "/funnels" || url.searchParams.get("project") !== projectId) return;
+    if (id) url.searchParams.set("funnel", id);
+    else url.searchParams.delete("funnel");
+    window.history.replaceState(null, "", url);
+  }
+
   async function save(definition: FunnelDefinition) {
     setPending(true);
     setMutationError("");
@@ -67,7 +88,7 @@ function ProjectFunnels({
           ? previous.map((funnel) => funnel.id === saved.id ? saved : funnel)
           : [...(previous ?? []), saved]
       ));
-      setSelectedId(saved.id);
+      selectFunnel(saved.id);
       setEditor(undefined);
     } catch (error) {
       setMutationError(error instanceof Error ? error.message : "Couldn’t save the funnel.");
@@ -82,7 +103,7 @@ function ProjectFunnels({
     try {
       await deleteFunnel(projectId, funnel.id);
       setFunnels((previous) => previous?.filter((item) => item.id !== funnel.id));
-      setSelectedId("");
+      selectFunnel("");
       setConfirmDelete(false);
     } catch (error) {
       setMutationError(error instanceof Error ? error.message : "Couldn’t delete the funnel.");
@@ -93,32 +114,41 @@ function ProjectFunnels({
 
   if (listError) {
     return (
-      <Card>
-        <p role="alert" className="mb-2 text-sm text-destructive">{listError}</p>
-        <Button
-          type="button" variant="outline" size="sm" fullWidth={false}
-          onClick={() => {
-            setListError("");
-            setAttempt((count) => count + 1);
-          }}
-        >
-          Retry
-        </Button>
-      </Card>
+      <>
+        <ReportHeader title="Funnels" />
+        <Card>
+          <p role="alert" className="mb-2 text-sm text-destructive">{listError}</p>
+          <Button
+            type="button" variant="outline" size="sm" fullWidth={false}
+            onClick={() => {
+              setListError("");
+              setAttempt((count) => count + 1);
+            }}
+          >
+            Retry
+          </Button>
+        </Card>
+      </>
     );
   }
-  if (!funnels) return <Card role="status" className="text-sm text-muted-foreground">Loading funnels…</Card>;
+  if (!funnels) return (
+    <>
+      <ReportHeader title="Funnels" />
+      <Card role="status" className="text-sm text-muted-foreground">Loading funnels…</Card>
+    </>
+  );
 
   const locked = Boolean(editor || confirmDelete || pending);
   return (
     <div className="space-y-4">
+      <ReportHeader title="Funnels" linkParams={selected ? { funnel: selected.id } : undefined} />
       <Card className="flex flex-wrap items-end gap-2">
         {funnels.length ? (
           <label className="grid min-w-0 max-w-full gap-1 text-sm font-medium">
             Saved funnel
             <select
               value={selected?.id ?? ""}
-              onChange={(event) => setSelectedId(event.target.value)}
+              onChange={(event) => selectFunnel(event.target.value)}
               disabled={locked}
               className="max-w-full rounded-lg border border-border bg-card px-3 py-2 text-sm"
             >
