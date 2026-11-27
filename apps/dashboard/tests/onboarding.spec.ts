@@ -162,3 +162,35 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   hasPageViews = true;
   await expect(page.getByRole("status")).toContainText("Page view received", { timeout: 10_000 });
 });
+
+test("a copied report link restores its filters", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "dp_session", value: "smoke", url: baseURL!, httpOnly: true }]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockSession(page);
+  await page.route("**/api/v1/analytics/projects", (route) => route.fulfill({ json: [project] }));
+  await page.route("**/api/v1/analytics/countries?*", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const filtered = params.get("campaign") === "Email launch" && params.get("country") === "ET" &&
+      params.get("device") === "mobile" && params.get("days") === "7" && params.get("project_id") === project.tracking_id;
+    await route.fulfill({ json: filtered ? [{ country: "ET", page_views: 17, visitors: 9, percentage: 100 }] : [] });
+  });
+
+  await page.goto("/countries?days=7");
+  await page.getByLabel("Campaign").fill("Email launch");
+  await page.getByLabel("Country", { exact: true }).selectOption("ET");
+  await page.getByLabel("Device", { exact: true }).selectOption("mobile");
+  await page.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page.getByRole("cell", { name: "17", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Copy report link" }).click();
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  await page.goto(link);
+  await expect(page.getByRole("cell", { name: "17", exact: true })).toBeVisible();
+  await expect(page.getByLabel("Campaign")).toHaveValue("Email launch");
+  await expect(page.getByLabel("Country", { exact: true })).toHaveValue("ET");
+  await expect(page.getByLabel("Device", { exact: true })).toHaveValue("mobile");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page.getByRole("cell", { name: "17", exact: true })).toHaveCount(0);
+  await expect(page.getByLabel("Campaign")).toHaveValue("");
+});

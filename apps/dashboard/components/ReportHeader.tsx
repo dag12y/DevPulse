@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { useProject } from "@/lib/project-context";
 import DateRangeSelector from "@/components/DateRangeSelector";
+import ReportFiltersForm from "@/components/ReportFiltersForm";
+import { writeReportFilters } from "@/lib/report-filters";
 import Card from "@/components/ui/Card";
 import PageHeader from "@/components/ui/PageHeader";
 
@@ -11,10 +13,11 @@ interface ReportHeaderProps {
   title: string;
   description?: string;
   showDateRange?: boolean;
+  showFilters?: boolean;
 }
 
-export default function ReportHeader({ title, description, showDateRange = true }: ReportHeaderProps) {
-  const { selectedProject, presetDays, customRange, loading, error } = useProject();
+export default function ReportHeader({ title, description, showDateRange = true, showFilters = false }: ReportHeaderProps) {
+  const { selectedProject, presetDays, customRange, filters, setFilters, loading, error } = useProject();
   const [copyResult, setCopyResult] = useState<{ url: string; copied: boolean } | null>(null);
   const params = new URLSearchParams();
   if (selectedProject) params.set("project", selectedProject.tracking_id);
@@ -24,6 +27,7 @@ export default function ReportHeader({ title, description, showDateRange = true 
   } else {
     params.set("days", String(presetDays));
   }
+  if (showFilters) writeReportFilters(params, filters);
   const query = params.toString();
 
   async function copyReportLink() {
@@ -68,6 +72,8 @@ export default function ReportHeader({ title, description, showDateRange = true 
           </>
         ) : undefined}
       />
+
+      {!loading && selectedProject && showFilters && <ReportFiltersForm filters={filters} onApply={setFilters} />}
 
       {error ? (
         <Card role="alert" className="border-destructive/30 bg-destructive/5">

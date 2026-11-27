@@ -112,7 +112,7 @@ func (handler *Handler) Summary(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -131,7 +131,7 @@ func (handler *Handler) Traffic(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -154,7 +154,7 @@ func (handler *Handler) TopPages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -177,7 +177,7 @@ func (handler *Handler) LandingPages(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -196,7 +196,7 @@ func (handler *Handler) UTM(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -215,7 +215,7 @@ func (handler *Handler) Sources(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}
@@ -234,7 +234,7 @@ func (handler *Handler) Countries(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnauthorized, "authentication required")
 		return
 	}
-	rg, ok := reportRange(w, r)
+	rg, ok := filteredReportRange(w, r)
 	if !ok {
 		return
 	}

@@ -7,10 +7,10 @@ function SkeletonBlock({ className }: { className: string }) {
   return <div aria-hidden="true" className={`animate-pulse rounded-lg bg-muted ${className}`} />;
 }
 
-export function ReportLoading({ title, variant = "table" }: { title: string; variant?: "cards" | "chart" | "table" }) {
+export function ReportLoading({ title, variant = "table", showFilters = false }: { title: string; variant?: "cards" | "chart" | "table"; showFilters?: boolean }) {
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title={title} />
+      <ReportHeader title={title} showFilters={showFilters} />
       <div role="status" aria-busy="true" aria-label={`Loading ${title}`} className="space-y-4">
         <span className="sr-only">Loading {title}…</span>
         {variant === "cards" && (
@@ -47,10 +47,10 @@ export function ReportLoading({ title, variant = "table" }: { title: string; var
   );
 }
 
-export function ErrorState({ title, message, onRetry }: { title: string; message: string; onRetry: () => void }) {
+export function ErrorState({ title, message, onRetry, showFilters = false }: { title: string; message: string; onRetry: () => void; showFilters?: boolean }) {
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title={title} />
+      <ReportHeader title={title} showFilters={showFilters} />
       <Card as="div" role="alert" className="border-red-200 bg-red-50/60 p-4 text-red-800 dark:border-red-800/60 dark:bg-red-950/40 dark:text-red-200">
         <p className="font-semibold">Failed to load {title.toLowerCase()}</p>
         <p className="text-sm mt-1">{message}</p>

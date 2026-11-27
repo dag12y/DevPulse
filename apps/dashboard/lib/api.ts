@@ -1,4 +1,5 @@
 import { isPublicPath, OAUTH_TWO_FACTOR_PATH, safeNext } from "@/lib/paths";
+import { writeReportFilters, type ReportFilters } from "@/lib/report-filters";
 
 // All dashboard calls go through the same-origin BFF proxy (app/api),
 // which injects the HttpOnly session cookie as a Bearer token for the Go
@@ -232,6 +233,7 @@ export interface ReportRange {
   days?: number;
   start_date?: string;
   end_date?: string;
+  filters?: ReportFilters;
 }
 
 export const MAX_RANGE_DAYS = 365;
@@ -242,10 +244,15 @@ export function rangeSpanDays(start: string, end: string): number {
 
 function rangeQuery(range?: ReportRange | number): string {
   const normalized: ReportRange = typeof range === "number" || range == null ? { days: range ?? 30 } : range;
+  const params = new URLSearchParams();
   if (normalized.start_date && normalized.end_date) {
-    return `start_date=${encodeURIComponent(normalized.start_date)}&end_date=${encodeURIComponent(normalized.end_date)}`;
+    params.set("start_date", normalized.start_date);
+    params.set("end_date", normalized.end_date);
+  } else {
+    params.set("days", String(normalized.days ?? 30));
   }
-  return `days=${normalized.days ?? 30}`;
+  if (normalized.filters) writeReportFilters(params, normalized.filters);
+  return params.toString();
 }
 
 export function getSummary(projectId?: string, range: ReportRange | number = 30): Promise<AnalyticsSummary> {

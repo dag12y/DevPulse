@@ -11,7 +11,7 @@ import { ErrorState, ReportLoading } from "@/components/ReportStates";
 import ReportTable from "@/components/ReportTable";
 
 export default function CountriesPage() {
-  const { selectedTrackingId, range } = useProject();
+  const { selectedTrackingId, filteredRange: range } = useProject();
   const [countries, setCountries] = useState<CountryStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,22 +43,22 @@ export default function CountriesPage() {
   if (!selectedTrackingId && !loading) {
     return (
       <div className="page-content space-y-7">
-        <ReportHeader title="Countries" />
+        <ReportHeader showFilters title="Countries" />
       </div>
     );
   }
 
   if (loading) {
-    return <ReportLoading title="Countries" variant="table" />;
+    return <ReportLoading showFilters title="Countries" variant="table" />;
   }
 
   if (error) {
-    return <ErrorState title="Countries" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
+    return <ErrorState showFilters title="Countries" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
   }
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Countries" />
+      <ReportHeader showFilters title="Countries" />
 
       <ReportTable
         rows={countries}

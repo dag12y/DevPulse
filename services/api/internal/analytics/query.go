@@ -196,11 +196,11 @@ func (repository *PostgresRepository) Summary(ctx context.Context, workspaceID, 
 	}
 	window := windowFor(ref, hasProject, now, rg)
 
-	current, err := repository.summaryWindow(ctx, ref.id, window.Start, window.End)
+	current, err := repository.summaryWindow(ctx, ref.id, window.Start, window.End, rg.Filters)
 	if err != nil {
 		return summary, err
 	}
-	previous, err := repository.summaryWindow(ctx, ref.id, window.PrevStart, window.PrevEnd)
+	previous, err := repository.summaryWindow(ctx, ref.id, window.PrevStart, window.PrevEnd, rg.Filters)
 	if err != nil {
 		return summary, err
 	}
@@ -219,7 +219,7 @@ func (repository *PostgresRepository) Summary(ctx context.Context, workspaceID, 
 	summary.SessionsChange = ChangePct(float64(current.sessions), float64(previous.sessions))
 	summary.BounceRateChange = (current.bounceRate - previous.bounceRate) * 100
 
-	newVisitors, err := repository.newVisitors(ctx, ref.id, window.Start, window.End)
+	newVisitors, err := repository.newVisitors(ctx, ref.id, window.Start, window.End, rg.Filters)
 	if err != nil {
 		return summary, err
 	}
@@ -239,7 +239,7 @@ type summaryCounts struct {
 // summaryWindow aggregates one half-open window. Sessions are counted by
 // started_at (sessions started in the window), so the metric is stable
 // for a rolling window.
-func (repository *PostgresRepository) summaryWindow(ctx context.Context, projectID string, start, end time.Time) (summaryCounts, error) {
+func (repository *PostgresRepository) summaryWindow(ctx context.Context, projectID string, start, end time.Time, filters ReportFilters) (summaryCounts, error) {
 	var counts summaryCounts
 
 	pageViewsQuery := `SELECT COUNT(*), COUNT(DISTINCT visitor_id) FROM analytics_page_views
@@ -259,6 +259,9 @@ func (repository *PostgresRepository) summaryWindow(ctx context.Context, project
 		sessionArgs = append(sessionArgs, projectID)
 	}
 
+	pageViewsQuery, pageArgs = filters.apply(pageViewsQuery, pageArgs, "analytics_page_views", "session_id")
+	sessionsQuery, sessionArgs = filters.apply(sessionsQuery, sessionArgs, "analytics_sessions", "id")
+
 	if err := repository.pool.QueryRow(ctx, pageViewsQuery, pageArgs...).Scan(
 		&counts.pageViews, &counts.visitors); err != nil {
 		return counts, fmt.Errorf("query page view summary: %w", err)
@@ -272,7 +275,7 @@ func (repository *PostgresRepository) summaryWindow(ctx context.Context, project
 
 // newVisitors counts distinct visitors active in the window whose very
 // first sighting falls inside it. Everyone else active is returning.
-func (repository *PostgresRepository) newVisitors(ctx context.Context, projectID string, start, end time.Time) (int64, error) {
+func (repository *PostgresRepository) newVisitors(ctx context.Context, projectID string, start, end time.Time, filters ReportFilters) (int64, error) {
 	var count int64
 	query := `SELECT COUNT(DISTINCT pv.visitor_id)
 		FROM analytics_page_views pv
@@ -284,6 +287,7 @@ func (repository *PostgresRepository) newVisitors(ctx context.Context, projectID
 		query += ` AND pv.project_id = $3`
 		args = append(args, projectID)
 	}
+	query, args = filters.apply(query, args, "pv", "session_id")
 	if err := repository.pool.QueryRow(ctx, query, args...).Scan(&count); err != nil {
 		return 0, fmt.Errorf("query new visitors: %w", err)
 	}
@@ -314,6 +318,7 @@ func (repository *PostgresRepository) Traffic(ctx context.Context, workspaceID, 
 		query += ` AND project_id = $4`
 		args = append(args, ref.id)
 	}
+	query, args = rg.Filters.apply(query, args, "analytics_page_views", "session_id")
 	query += ` GROUP BY 1`
 
 	rows, err := repository.pool.Query(ctx, query, args...)
@@ -366,11 +371,8 @@ func (repository *PostgresRepository) TopPages(ctx context.Context, workspaceID,
 		query += ` AND project_id = $3`
 		args = append(args, ref.id)
 	}
-	if hasProject {
-		query += ` GROUP BY path ORDER BY views DESC LIMIT $4`
-	} else {
-		query += ` GROUP BY path ORDER BY views DESC LIMIT $3`
-	}
+	query, args = rg.Filters.apply(query, args, "analytics_page_views", "session_id")
+	query += fmt.Sprintf(` GROUP BY path ORDER BY views DESC LIMIT $%d`, len(args)+1)
 	args = append(args, limit)
 
 	rows, err := repository.pool.Query(ctx, query, args...)
@@ -416,11 +418,8 @@ func (repository *PostgresRepository) LandingPages(ctx context.Context, workspac
 		query += ` AND project_id = $3`
 		args = append(args, ref.id)
 	}
-	if hasProject {
-		query += ` GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT $4`
-	} else {
-		query += ` GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT $3`
-	}
+	query, args = rg.Filters.apply(query, args, "analytics_sessions", "id")
+	query += fmt.Sprintf(` GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT $%d`, len(args)+1)
 	args = append(args, limit)
 
 	rows, err := repository.pool.Query(ctx, query, args...)
@@ -474,13 +473,13 @@ func (repository *PostgresRepository) UTMReport(ctx context.Context, workspaceID
 	window := windowFor(ref, hasProject, now, rg)
 
 	var err error
-	if report.Sources, err = repository.utmBreakdown(ctx, "utm_source", ref.id, window.Start, window.End); err != nil {
+	if report.Sources, err = repository.utmBreakdown(ctx, "utm_source", ref.id, window.Start, window.End, rg.Filters); err != nil {
 		return report, err
 	}
-	if report.Mediums, err = repository.utmBreakdown(ctx, "utm_medium", ref.id, window.Start, window.End); err != nil {
+	if report.Mediums, err = repository.utmBreakdown(ctx, "utm_medium", ref.id, window.Start, window.End, rg.Filters); err != nil {
 		return report, err
 	}
-	if report.Campaigns, err = repository.utmBreakdown(ctx, "utm_campaign", ref.id, window.Start, window.End); err != nil {
+	if report.Campaigns, err = repository.utmBreakdown(ctx, "utm_campaign", ref.id, window.Start, window.End, rg.Filters); err != nil {
 		return report, err
 	}
 	return report, nil
@@ -488,7 +487,7 @@ func (repository *PostgresRepository) UTMReport(ctx context.Context, workspaceID
 
 // utmBreakdown aggregates a single whitelisted UTM column, capped at 50
 // rows so high-cardinality custom values cannot bloat the response.
-func (repository *PostgresRepository) utmBreakdown(ctx context.Context, column, projectID string, start, end time.Time) ([]UTMBreakdown, error) {
+func (repository *PostgresRepository) utmBreakdown(ctx context.Context, column, projectID string, start, end time.Time, filters ReportFilters) ([]UTMBreakdown, error) {
 	entries := []UTMBreakdown{}
 
 	var col string
@@ -511,6 +510,7 @@ func (repository *PostgresRepository) utmBreakdown(ctx context.Context, column, 
 		query += ` AND project_id = $3`
 		args = append(args, projectID)
 	}
+	query, args = filters.apply(query, args, "analytics_page_views", "session_id")
 	query += ` GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 50`
 
 	rows, err := repository.pool.Query(ctx, query, args...)
@@ -572,6 +572,7 @@ func (repository *PostgresRepository) Sources(ctx context.Context, workspaceID, 
 		query += ` AND project_id = $3`
 		args = append(args, ref.id)
 	}
+	query, args = rg.Filters.apply(query, args, "analytics_page_views", "session_id")
 	query += ` GROUP BY referrer, utm_source ORDER BY COUNT(*) DESC LIMIT 1000`
 
 	rows, err := repository.pool.Query(ctx, query, args...)
@@ -638,6 +639,7 @@ func (repository *PostgresRepository) Countries(ctx context.Context, workspaceID
 		query += ` AND project_id = $3`
 		args = append(args, ref.id)
 	}
+	query, args = rg.Filters.apply(query, args, "analytics_page_views", "session_id")
 	query += ` GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 100`
 
 	rows, err := repository.pool.Query(ctx, query, args...)

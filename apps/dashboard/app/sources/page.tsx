@@ -9,7 +9,7 @@ import { ErrorState, ReportLoading } from "@/components/ReportStates";
 import ReportTable from "@/components/ReportTable";
 
 export default function SourcesPage() {
-  const { selectedTrackingId, range } = useProject();
+  const { selectedTrackingId, filteredRange: range } = useProject();
   const [sources, setSources] = useState<TrafficSource[]>([]);
   const [utm, setUTM] = useState<UTMReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,22 +44,22 @@ export default function SourcesPage() {
   if (!selectedTrackingId && !loading) {
     return (
       <div className="page-content space-y-7">
-        <ReportHeader title="Traffic Sources" />
+        <ReportHeader showFilters title="Traffic Sources" />
       </div>
     );
   }
 
   if (loading) {
-    return <ReportLoading title="Traffic Sources" variant="table" />;
+    return <ReportLoading showFilters title="Traffic Sources" variant="table" />;
   }
 
   if (error) {
-    return <ErrorState title="Traffic Sources" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
+    return <ErrorState showFilters title="Traffic Sources" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
   }
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Traffic Sources" />
+      <ReportHeader showFilters title="Traffic Sources" />
 
       <ReportTable
         rows={sources}

@@ -73,6 +73,7 @@ func windowEndingAt(endMidnight time.Time, days int) Window {
 type ReportRange struct {
 	Days    int    `json:"days"`
 	EndDate string `json:"end_date,omitempty"`
+	Filters ReportFilters
 }
 
 // ParseDate parses a strict YYYY-MM-DD date, rejecting other layouts so a
