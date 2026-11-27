@@ -161,16 +161,16 @@ func main() {
 	mux.HandleFunc("PATCH /v1/analytics/projects/{id}", writeAuth(projectHandler.Update))
 	mux.HandleFunc("DELETE /v1/analytics/projects/{id}", writeAuth(projectHandler.Delete))
 	mux.HandleFunc("POST /v1/analytics/events", analyticsHandler.Ingest)
-	mux.HandleFunc("GET /v1/analytics/summary", readAuth(analyticsHandler.Summary))
+	mux.HandleFunc("GET /v1/analytics/summary", readAuth(requireReportProject(analyticsHandler.Summary)))
 	mux.HandleFunc("GET /v1/analytics/tracking-status", readAuth(analyticsHandler.TrackingStatus))
-	mux.HandleFunc("GET /v1/analytics/traffic", readAuth(analyticsHandler.Traffic))
-	mux.HandleFunc("GET /v1/analytics/pages", readAuth(analyticsHandler.TopPages))
-	mux.HandleFunc("GET /v1/analytics/landing-pages", readAuth(analyticsHandler.LandingPages))
-	mux.HandleFunc("GET /v1/analytics/utm", readAuth(analyticsHandler.UTM))
-	mux.HandleFunc("GET /v1/analytics/sources", readAuth(analyticsHandler.Sources))
-	mux.HandleFunc("GET /v1/analytics/countries", readAuth(analyticsHandler.Countries))
-	mux.HandleFunc("GET /v1/analytics/devices", readAuth(analyticsHandler.Devices))
-	mux.HandleFunc("GET /v1/analytics/realtime", readAuth(analyticsHandler.Realtime))
+	mux.HandleFunc("GET /v1/analytics/traffic", readAuth(requireReportProject(analyticsHandler.Traffic)))
+	mux.HandleFunc("GET /v1/analytics/pages", readAuth(requireReportProject(analyticsHandler.TopPages)))
+	mux.HandleFunc("GET /v1/analytics/landing-pages", readAuth(requireReportProject(analyticsHandler.LandingPages)))
+	mux.HandleFunc("GET /v1/analytics/utm", readAuth(requireReportProject(analyticsHandler.UTM)))
+	mux.HandleFunc("GET /v1/analytics/sources", readAuth(requireReportProject(analyticsHandler.Sources)))
+	mux.HandleFunc("GET /v1/analytics/countries", readAuth(requireReportProject(analyticsHandler.Countries)))
+	mux.HandleFunc("GET /v1/analytics/devices", readAuth(requireReportProject(analyticsHandler.Devices)))
+	mux.HandleFunc("GET /v1/analytics/realtime", readAuth(requireReportProject(analyticsHandler.Realtime)))
 	mux.HandleFunc("POST /v1/workspaces/bootstrap", workspaceHandler.Bootstrap)
 	mux.HandleFunc("POST /v1/workspaces/keys", writeAuth(workspaceHandler.CreateKey))
 
@@ -270,6 +270,19 @@ func runRetentionLoop(pool *pgxpool.Pool, intervalMinutes int) {
 	defer ticker.Stop()
 	for range ticker.C {
 		_ = runRetention(context.Background(), pool)
+	}
+}
+
+// requireReportProject keeps authenticated reports scoped to a selected project.
+func requireReportProject(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("project_id") == "" {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			w.Write([]byte(`{"error":"project_id is required"}`))
+			return
+		}
+		next(w, r)
 	}
 }
 

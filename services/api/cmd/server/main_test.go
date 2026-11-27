@@ -24,3 +24,16 @@ func TestRetentionEndpointRejectsUnauthorizedRequests(t *testing.T) {
 		}
 	}
 }
+
+func TestRequireReportProject(t *testing.T) {
+	handler := requireReportProject(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	for query, want := range map[string]int{"": http.StatusBadRequest, "?project_id=dp_example": http.StatusNoContent} {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/v1/analytics/summary"+query, nil))
+		if response.Code != want {
+			t.Fatalf("query %q got %d, want %d", query, response.Code, want)
+		}
+	}
+}
