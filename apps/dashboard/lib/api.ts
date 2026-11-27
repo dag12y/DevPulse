@@ -520,4 +520,4 @@ export function removeMember(workspaceID: string, userID: string): Promise<void>
   return fetchAPI<void>(`/v1/workspaces/${workspaceID}/members/${userID}`, { method: "DELETE" });
 }
 
-export { fetchAPI, rangeQuery, withProject };
+export { withProject };

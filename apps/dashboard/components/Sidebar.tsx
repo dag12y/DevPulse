@@ -129,8 +129,8 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
 ];
 
 const navGroups = [
-  { label: "Reports", items: navItems.slice(0, 8) },
-  { label: "Workspace", items: navItems.slice(8) },
+  { label: "Reports", items: navItems.slice(0, 9) },
+  { label: "Workspace", items: navItems.slice(9) },
 ];
 
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
