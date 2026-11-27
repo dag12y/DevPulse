@@ -211,3 +211,32 @@ test("a copied report link restores its filters", async ({ page, context, baseUR
   await expect(page.getByRole("cell", { name: "17", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Campaign")).toHaveValue("");
 });
+
+test("a copied funnel link restores the saved funnel and date range", async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: "dp_session", value: "smoke", url: baseURL!, httpOnly: true }]);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockSession(page);
+  await page.route("**/api/v1/analytics/projects", (route) => route.fulfill({ json: [project] }));
+  const funnels = [
+    { id: "newsletter", name: "Newsletter", steps: [] },
+    { id: "registration", name: "Registration", steps: [] },
+  ];
+  await page.route("**/api/v1/analytics/funnels?*", (route) => route.fulfill({ json: funnels }));
+  await page.route("**/api/v1/analytics/funnels/*/report?*", (route) => {
+    const funnel = funnels.find((item) => route.request().url().includes(`/${item.id}/report`));
+    return route.fulfill({ json: { funnel, started_sessions: 0, completed_sessions: 0, conversion_rate: 0, steps: [] } });
+  });
+
+  await page.goto("/funnels?funnel=registration&days=7");
+  await expect(page.getByLabel("Saved funnel")).toHaveValue("registration");
+  await expect(page.getByLabel("Select date range")).toHaveValue("7");
+  await page.getByRole("button", { name: "Copy report link" }).click();
+  await expect(page.getByText("Link copied", { exact: true })).toBeVisible();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+
+  await page.goto("/funnels?funnel=missing");
+  await expect(page.getByLabel("Saved funnel")).toHaveValue("newsletter");
+  await page.goto(link);
+  await expect(page.getByLabel("Saved funnel")).toHaveValue("registration");
+  await expect(page.getByLabel("Select date range")).toHaveValue("7");
+});
