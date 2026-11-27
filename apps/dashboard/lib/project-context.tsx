@@ -137,7 +137,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
           typeof window !== "undefined" ? window.localStorage.getItem(DAYS_STORAGE_KEY) : null,
         );
         const initialDays = url.days ?? (DATE_RANGES.some((r) => r.days === storedDays) ? storedDays : 30);
-        const initialCustom = url.custom ?? readStoredCustom();
+        const initialCustom = url.days === null ? url.custom ?? readStoredCustom() : url.custom;
         setDaysState(initialDays);
         setCustomRangeState(initialCustom);
 
