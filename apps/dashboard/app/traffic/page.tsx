@@ -11,7 +11,7 @@ import TrafficChart from "@/components/TrafficChart";
 import Card from "@/components/ui/Card";
 
 export default function TrafficPage() {
-  const { selectedTrackingId, range, days } = useProject();
+  const { selectedTrackingId, filteredRange: range, days } = useProject();
   const [traffic, setTraffic] = useState<TrafficData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -64,22 +64,22 @@ export default function TrafficPage() {
   if (!selectedTrackingId && !loading) {
     return (
       <div className="page-content space-y-7">
-        <ReportHeader title="Traffic" />
+        <ReportHeader showFilters title="Traffic" />
       </div>
     );
   }
 
   if (loading) {
-    return <ReportLoading title="Traffic" variant="chart" />;
+    return <ReportLoading showFilters title="Traffic" variant="chart" />;
   }
 
   if (error) {
-    return <ErrorState title="Traffic" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
+    return <ErrorState showFilters title="Traffic" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
   }
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Traffic" />
+      <ReportHeader showFilters title="Traffic" />
 
       <section aria-label="Traffic comparison" className="space-y-3">
         <label className="inline-flex items-center gap-2 text-sm font-medium">

@@ -9,7 +9,7 @@ import { ErrorState, ReportLoading } from "@/components/ReportStates";
 import ReportTable from "@/components/ReportTable";
 
 export default function PagesPage() {
-  const { selectedTrackingId, range } = useProject();
+  const { selectedTrackingId, filteredRange: range } = useProject();
   const [pages, setPages] = useState<TopPage[]>([]);
   const [landing, setLanding] = useState<LandingPage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,22 +47,22 @@ export default function PagesPage() {
   if (!selectedTrackingId && !loading) {
     return (
       <div className="page-content space-y-7">
-        <ReportHeader title="Top Pages" />
+        <ReportHeader showFilters title="Top Pages" />
       </div>
     );
   }
 
   if (loading) {
-    return <ReportLoading title="Top Pages" variant="table" />;
+    return <ReportLoading showFilters title="Top Pages" variant="table" />;
   }
 
   if (error) {
-    return <ErrorState title="Top Pages" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
+    return <ErrorState showFilters title="Top Pages" message={error} onRetry={() => setAttempt((count) => count + 1)} />;
   }
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Top Pages" />
+      <ReportHeader showFilters title="Top Pages" />
 
       <section aria-label="Most viewed pages">
         <h3 className="text-sm font-medium text-foreground mb-2">Most Viewed</h3>

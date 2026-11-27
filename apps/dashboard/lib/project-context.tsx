@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { getProjects, rangeSpanDays, type Project, type ReportRange } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { isPublicPath } from "@/lib/paths";
+import { EMPTY_REPORT_FILTERS, readReportFilters, writeReportFilters, type ReportFilters } from "@/lib/report-filters";
 
 export interface DateRangeOption {
   days: number;
@@ -47,6 +48,9 @@ interface ProjectContextValue {
   days: number;
   presetDays: number;
   range: ReportRange;
+  filteredRange: ReportRange;
+  filters: ReportFilters;
+  setFilters: (filters: ReportFilters) => void;
   customRange: CustomRange | null;
   loading: boolean;
   error: string | null;
@@ -119,9 +123,28 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
   const [selectedTrackingId, setSelectedTrackingId] = useState<string | null>(null);
   const [days, setDaysState] = useState(30);
   const [customRange, setCustomRangeState] = useState<CustomRange | null>(null);
+  const [filters, setFiltersState] = useState(EMPTY_REPORT_FILTERS);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
+
+  useEffect(() => {
+    function restoreFilters() {
+      setFiltersState(readReportFilters(new URLSearchParams(window.location.search)));
+    }
+    restoreFilters();
+    window.addEventListener("popstate", restoreFilters);
+    return () => window.removeEventListener("popstate", restoreFilters);
+  }, []);
+
+  const setFilters = useCallback((next: ReportFilters) => {
+    setFiltersState((current) => (
+      current.campaign === next.campaign && current.country === next.country && current.device === next.device ? current : next
+    ));
+    const url = new URL(window.location.href);
+    writeReportFilters(url.searchParams, next);
+    window.history.replaceState(null, "", url);
+  }, []);
 
   useEffect(() => {
     if (authLoading || (!user && !usingEnvKey)) return;
@@ -201,6 +224,7 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     () => (customRange ? { start_date: customRange.start, end_date: customRange.end } : { days }),
     [customRange, days],
   );
+  const filteredRange = useMemo<ReportRange>(() => ({ ...range, filters }), [range, filters]);
   const effectiveDays = customRange ? rangeSpanDays(customRange.start, customRange.end) : days;
 
   const value = useMemo<ProjectContextValue>(() => {
@@ -212,6 +236,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
       days: effectiveDays,
       presetDays: days,
       range,
+      filteredRange,
+      filters,
+      setFilters,
       customRange,
       loading,
       error,
@@ -226,6 +253,9 @@ export function ProjectProvider({ children }: { children: ReactNode }) {
     effectiveDays,
     days,
     range,
+    filteredRange,
+    filters,
+    setFilters,
     customRange,
     loading,
     error,
