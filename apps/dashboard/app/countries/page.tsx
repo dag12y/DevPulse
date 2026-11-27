@@ -22,12 +22,22 @@ export default function CountriesPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     setError(null);
     getCountries(selectedTrackingId, range)
-      .then(setCountries)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!cancelled) setCountries(data);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTrackingId, range, attempt]);
 
   if (!selectedTrackingId && !loading) {
@@ -55,7 +65,7 @@ export default function CountriesPage() {
         rowKey={(country) => country.country}
         csvFilename="countries"
         searchPlaceholder="Search countries…"
-        emptyMessage="No country data yet. Geography requires GeoIP enrichment on the API."
+        emptyMessage="No country data for this date range. Try a wider range or check back after more visits."
         defaultSortKey="page_views"
         columns={[
           {

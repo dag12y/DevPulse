@@ -21,15 +21,24 @@ export default function SourcesPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     setError(null);
     Promise.all([getSources(selectedTrackingId, range), getUTM(selectedTrackingId, range)])
       .then(([classified, campaigns]) => {
+        if (cancelled) return;
         setSources(classified);
         setUTM(campaigns);
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTrackingId, range, attempt]);
 
   if (!selectedTrackingId && !loading) {

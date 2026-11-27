@@ -21,12 +21,22 @@ export default function TrafficPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     setError(null);
     getTraffic(range, selectedTrackingId)
-      .then(setTraffic)
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .then((data) => {
+        if (!cancelled) setTraffic(data);
+      })
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [range, selectedTrackingId, attempt]);
 
   if (!selectedTrackingId && !loading) {

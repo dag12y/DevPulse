@@ -21,6 +21,7 @@ export default function PagesPage() {
       setLoading(false);
       return;
     }
+    let cancelled = false;
     setLoading(true);
     setError(null);
     Promise.all([
@@ -28,11 +29,19 @@ export default function PagesPage() {
       getLandingPages(50, selectedTrackingId, range),
     ])
       .then(([top, land]) => {
+        if (cancelled) return;
         setPages(top);
         setLanding(land);
       })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e) => {
+        if (!cancelled) setError(e.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTrackingId, range, attempt]);
 
   if (!selectedTrackingId && !loading) {
