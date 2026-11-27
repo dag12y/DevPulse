@@ -108,7 +108,9 @@ func main() {
 	} else {
 		slog.Info("GEOIP_DB_PATH unset: geography will be reported as Unknown")
 	}
-	analyticsHandler := analytics.NewHandler(analytics.NewServiceWithGeo(analytics.NewRepository(db.Pool), geo))
+	analyticsRepository := analytics.NewRepository(db.Pool)
+	analyticsHandler := analytics.NewHandler(analytics.NewServiceWithGeo(analyticsRepository, geo))
+	goalHandler := analytics.NewGoalHandler(analyticsRepository)
 	if cfg.Vercel && cfg.GeoIPDBPath == "" {
 		analyticsHandler.UseVercelGeolocation()
 	}
@@ -161,6 +163,10 @@ func main() {
 	mux.HandleFunc("PATCH /v1/analytics/projects/{id}", writeAuth(projectHandler.Update))
 	mux.HandleFunc("DELETE /v1/analytics/projects/{id}", writeAuth(projectHandler.Delete))
 	mux.HandleFunc("POST /v1/analytics/events", analyticsHandler.Ingest)
+	mux.HandleFunc("GET /v1/analytics/goals", readAuth(goalHandler.List))
+	mux.HandleFunc("POST /v1/analytics/goals", writeAuth(goalHandler.Create))
+	mux.HandleFunc("DELETE /v1/analytics/goals/{id}", writeAuth(goalHandler.Delete))
+	mux.HandleFunc("GET /v1/analytics/goals/{id}/report", readAuth(goalHandler.Report))
 	mux.HandleFunc("GET /v1/analytics/summary", readAuth(requireReportProject(analyticsHandler.Summary)))
 	mux.HandleFunc("GET /v1/analytics/tracking-status", readAuth(analyticsHandler.TrackingStatus))
 	mux.HandleFunc("GET /v1/analytics/traffic", readAuth(requireReportProject(analyticsHandler.Traffic)))

@@ -84,6 +84,10 @@ The server enriches an event with country, region, device type, browser, operati
 
 After the tracker has loaded, call `window.devpulse?.track("signup_completed")` when the action succeeds. Use a fixed name with up to 64 lowercase letters, numbers, or underscores, starting with a letter. Keep personal data out of names and paths. Custom events carry the event ID, tracker version, project and browser identifiers, timestamp, and pathname. They are stored against an existing page-view session for the same project and visitor. The event requires a page view in the preceding 30 minutes and leaves page-view totals unchanged. A retry with the same event ID counts once per project.
 
+## Goal reports
+
+Open **Goals** and create a goal with the same event name your website sends. DevPulse counts all matching events in sessions that began within the selected dates. A session counts as converted once, even if it sends the same event repeatedly. Use **Landing page** and **Source** to see which groups had the most converted sessions.
+
 ## Geographic Detection
 
 Country (ISO code) and region (subdivision name) come from a MaxMind City

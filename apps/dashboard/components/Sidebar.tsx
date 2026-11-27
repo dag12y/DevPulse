@@ -71,6 +71,15 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
     ),
   },
   {
+    href: "/goals",
+    label: "Goals",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0">
+        <circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" />
+      </svg>
+    ),
+  },
+  {
     href: "/realtime",
     label: "Real-time",
     icon: (
@@ -111,8 +120,8 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
 ];
 
 const navGroups = [
-  { label: "Reports", items: navItems.slice(0, 7) },
-  { label: "Workspace", items: navItems.slice(7) },
+  { label: "Reports", items: navItems.slice(0, 8) },
+  { label: "Workspace", items: navItems.slice(8) },
 ];
 
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {

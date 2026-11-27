@@ -14,12 +14,15 @@ interface ReportHeaderProps {
   description?: string;
   showDateRange?: boolean;
   showFilters?: boolean;
+  linkParams?: Record<string, string>;
 }
 
-export default function ReportHeader({ title, description, showDateRange = true, showFilters = false }: ReportHeaderProps) {
+export default function ReportHeader({
+  title, description, showDateRange = true, showFilters = false, linkParams,
+}: ReportHeaderProps) {
   const { selectedProject, presetDays, customRange, filters, setFilters, loading, error } = useProject();
   const [copyResult, setCopyResult] = useState<{ url: string; copied: boolean } | null>(null);
-  const params = new URLSearchParams();
+  const params = new URLSearchParams(linkParams);
   if (selectedProject) params.set("project", selectedProject.tracking_id);
   if (customRange) {
     params.set("start", customRange.start);
