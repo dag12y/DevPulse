@@ -133,7 +133,7 @@ export interface DevicesStats {
   viewports: DeviceBreakdown[];
 }
 
-async function fetchAPI<T>(path: string, options: RequestInit = {}): Promise<T> {
+export async function fetchAPI<T>(path: string, options: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...(options.headers as Record<string, string> | undefined),
@@ -240,7 +240,7 @@ export function rangeSpanDays(start: string, end: string): number {
   return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
 }
 
-function rangeQuery(range?: ReportRange | number): string {
+export function rangeQuery(range?: ReportRange | number): string {
   const normalized: ReportRange = typeof range === "number" || range == null ? { days: range ?? 30 } : range;
   if (normalized.start_date && normalized.end_date) {
     return `start_date=${encodeURIComponent(normalized.start_date)}&end_date=${encodeURIComponent(normalized.end_date)}`;

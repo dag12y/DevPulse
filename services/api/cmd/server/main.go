@@ -171,6 +171,12 @@ func main() {
 	mux.HandleFunc("GET /v1/analytics/countries", readAuth(requireReportProject(analyticsHandler.Countries)))
 	mux.HandleFunc("GET /v1/analytics/devices", readAuth(requireReportProject(analyticsHandler.Devices)))
 	mux.HandleFunc("GET /v1/analytics/realtime", readAuth(requireReportProject(analyticsHandler.Realtime)))
+	funnelHandler := analytics.NewFunnelHandler(db.Pool)
+	mux.HandleFunc("GET /v1/analytics/funnels", readAuth(funnelHandler.List))
+	mux.HandleFunc("POST /v1/analytics/funnels", writeAuth(funnelHandler.Create))
+	mux.HandleFunc("PUT /v1/analytics/funnels/{funnel_id}", writeAuth(funnelHandler.Update))
+	mux.HandleFunc("DELETE /v1/analytics/funnels/{funnel_id}", writeAuth(funnelHandler.Delete))
+	mux.HandleFunc("GET /v1/analytics/funnels/{funnel_id}/report", readAuth(funnelHandler.Report))
 	mux.HandleFunc("POST /v1/workspaces/bootstrap", workspaceHandler.Bootstrap)
 	mux.HandleFunc("POST /v1/workspaces/keys", writeAuth(workspaceHandler.CreateKey))
 
