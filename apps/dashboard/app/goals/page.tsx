@@ -191,6 +191,12 @@ function GoalOverview({ projectID, goal, range }: { projectID: string; goal: Goa
   }
   if (!report) return <p role="status" className="text-sm text-muted-foreground">Loading goal report…</p>;
 
+  const previous = report.previous;
+  const change = previous?.eligible_sessions && report.eligible_sessions
+    ? new Intl.NumberFormat(undefined, { maximumFractionDigits: 1, signDisplay: "exceptZero" })
+      .format(report.conversion_rate - previous.conversion_rate)
+    : null;
+
   return (
     <div className="space-y-4">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -206,6 +212,13 @@ function GoalOverview({ projectID, goal, range }: { projectID: string; goal: Goa
           <h2 className="text-sm text-muted-foreground">Conversion rate</h2>
           <p className="mt-1 text-2xl font-bold">{report.eligible_sessions ? percent(report.conversion_rate) : "—"}</p>
           <p className="text-xs text-muted-foreground">{report.eligible_sessions.toLocaleString()} sessions in range</p>
+          {previous && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {previous.eligible_sessions
+                ? <>Previous period: {percent(previous.conversion_rate)}{change !== null && ` (${change} pp)`}</>
+                : "No sessions in the previous period."}
+            </p>
+          )}
         </Card>
       </div>
       <p className="text-sm text-muted-foreground">

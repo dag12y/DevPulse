@@ -90,6 +90,7 @@ func TestGoalReportScopesProjectsAndCountsConvertedSessionsOnce(t *testing.T) {
 	previousDay := time.Date(2026, 10, 1, 23, 50, 0, 0, time.UTC)
 	previousPage := seedEvent(t, first.trackingID, "started-yesterday", previousDay, "/pricing")
 	ingest(previousPage)
+	track(previousPage, goal.EventName, previousDay.Add(time.Minute), false)
 	track(previousPage, goal.EventName, previousDay.Add(20*time.Minute), false)
 
 	otherPage := seedEvent(t, other.trackingID, "other-visitor", now, "/pricing")
@@ -105,6 +106,10 @@ func TestGoalReportScopesProjectsAndCountsConvertedSessionsOnce(t *testing.T) {
 	if result.GoalMetrics != want {
 		t.Fatalf("total = %+v, want %+v", result.GoalMetrics, want)
 	}
+	wantPrevious := GoalMetrics{EventCount: 1, ConvertedSessions: 1, EligibleSessions: 1, ConversionRate: 100}
+	if result.Previous != wantPrevious {
+		t.Fatalf("previous = %+v, want %+v", result.Previous, wantPrevious)
+	}
 	if len(result.LandingPages) != 2 || result.LandingPages[0].Label != "/pricing" || result.LandingPages[0].ConversionRate != 100 {
 		t.Fatalf("unexpected landing pages: %+v", result.LandingPages)
 	}
@@ -117,7 +122,7 @@ func TestGoalReportScopesProjectsAndCountsConvertedSessionsOnce(t *testing.T) {
 		t.Fatalf("delete missing goal error = %v", err)
 	}
 	var remaining int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM analytics_events WHERE project_id = $1`, first.projectID).Scan(&remaining); err != nil || remaining != 6 {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM analytics_events WHERE project_id = $1`, first.projectID).Scan(&remaining); err != nil || remaining != 7 {
 		t.Fatalf("deleting a goal affected events, remaining=%d err=%v", remaining, err)
 	}
 }

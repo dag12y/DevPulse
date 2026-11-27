@@ -35,6 +35,7 @@ type GoalBreakdown struct {
 
 type GoalReport struct {
 	GoalMetrics
+	Previous     GoalMetrics     `json:"previous"`
 	LandingPages []GoalBreakdown `json:"landing_pages"`
 	Sources      []GoalBreakdown `json:"sources"`
 }
@@ -156,6 +157,26 @@ func (repository *PostgresRepository) goalReport(ctx context.Context, workspaceI
 		return GoalReport{}, fmt.Errorf("iterate goal report: %w", err)
 	}
 
+	// Count the prior period with the same half-open event and session bounds.
+	err = repository.pool.QueryRow(ctx, `
+		WITH matches AS (
+			SELECT session_id, COUNT(*) AS events
+			FROM analytics_events
+			WHERE project_id = $1 AND name = $2 AND NOT is_bot
+			  AND occurred_at >= $3 AND occurred_at < $4
+			GROUP BY session_id
+		)
+		SELECT COALESCE(SUM(matches.events), 0)::bigint, COUNT(matches.session_id), COUNT(*)
+		FROM analytics_sessions s
+		LEFT JOIN matches ON matches.session_id = s.id
+		WHERE s.project_id = $1 AND NOT s.is_bot AND s.started_at >= $3 AND s.started_at < $4
+	`, project.id, eventName, window.PrevStart, window.PrevEnd).Scan(
+		&result.Previous.EventCount, &result.Previous.ConvertedSessions, &result.Previous.EligibleSessions,
+	)
+	if err != nil {
+		return GoalReport{}, fmt.Errorf("query previous goal period: %w", err)
+	}
+	result.Previous = result.Previous.withRate()
 	result.GoalMetrics = result.GoalMetrics.withRate()
 	result.LandingPages = summarizeGoalBreakdown(landingPages)
 	result.Sources = summarizeGoalBreakdown(sources)
