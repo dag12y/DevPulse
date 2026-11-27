@@ -166,18 +166,24 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   await expect(page.getByRole("heading", { name: project.name })).toBeVisible();
   await expect(page.getByRole("button", { name: "Selected", exact: true })).toBeDisabled();
   await page.getByRole("main").getByRole("link", { name: "Install", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Waiting for a page view");
+  const diagnostics = page.getByRole("status", { name: "Tracking diagnostics" });
+  await expect(diagnostics).toContainText("Waiting for a page view");
   hasPageViews = true;
-  await expect(page.getByRole("status")).toContainText("Page view received", { timeout: 10_000 });
+  await expect(diagnostics).toContainText("Page view received", { timeout: 10_000 });
 
   lastCustomEventAt = "2026-09-17T11:30:01Z";
   await page.getByRole("button", { name: "Test custom event" }).click();
-  await expect(page.getByRole("status")).toContainText("Waiting for a new custom event");
+  await expect(diagnostics).toContainText("Waiting for a new custom event");
   await expect(page.locator("time").last()).toHaveAttribute("datetime", lastCustomEventAt);
 
   lastCustomEventAt = "2026-09-17T11:30:02Z";
-  await expect(page.getByRole("status")).toContainText("Custom event received", { timeout: 10_000 });
+  await expect(diagnostics).toContainText("Custom event received", { timeout: 10_000 });
   await expect(page.locator("time").last()).toHaveAttribute("datetime", lastCustomEventAt);
+  const eventName = page.getByRole("textbox", { name: "Event name" });
+  await eventName.fill("Signup!");
+  await expect(page.getByRole("button", { name: "Copy event call" })).toBeDisabled();
+  await eventName.fill("contact_completed");
+  await expect(page.getByText('window.devpulse.track("contact_completed");', { exact: true })).toBeVisible();
 });
 
 test("a copied report link restores its filters", async ({ page, context, baseURL }) => {

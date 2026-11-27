@@ -127,7 +127,7 @@ function TrackingStatus({ trackingId }: { trackingId: string }) {
 
   return (
     <div className="mt-4 space-y-4">
-      <p role="status" className="rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
+      <p role="status" aria-label="Tracking diagnostics" className="rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
         {status}
       </p>
       {activity && (
