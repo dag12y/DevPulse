@@ -18,6 +18,7 @@ export interface GoalBreakdown extends GoalMetrics {
 }
 
 export interface GoalReport extends GoalMetrics {
+  previous?: GoalMetrics;
   landing_pages: GoalBreakdown[];
   sources: GoalBreakdown[];
 }
