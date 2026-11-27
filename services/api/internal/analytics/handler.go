@@ -99,14 +99,12 @@ func (handler *Handler) TrackingStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	hasPageViews, err := handler.service.HasPageViews(r.Context(), workspaceID, r.URL.Query().Get("project_id"))
+	status, err := handler.service.TrackingStatus(r.Context(), workspaceID, r.URL.Query().Get("project_id"))
 	if err != nil {
 		writeQueryError(w, "check tracking status", err)
 		return
 	}
-	writeJSON(w, http.StatusOK, struct {
-		HasPageViews bool `json:"has_page_views"`
-	}{HasPageViews: hasPageViews})
+	writeJSON(w, http.StatusOK, status)
 }
 
 func (handler *Handler) Summary(w http.ResponseWriter, r *http.Request) {

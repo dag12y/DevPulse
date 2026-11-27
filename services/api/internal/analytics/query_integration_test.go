@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,7 @@ func TestTrackingStatusFollowsProjectIngestion(t *testing.T) {
 	ctx := context.Background()
 	project := seedProjectWithTimezone(t, ctx, pool, "UTC")
 	other := seedProjectWithTimezone(t, ctx, pool, "UTC")
-	check := func(workspaceID, trackingID string, status int, body string) {
+	check := func(workspaceID, trackingID string, status int, body string) TrackingStatus {
 		t.Helper()
 		req := httptest.NewRequest(http.MethodGet, "/v1/analytics/tracking-status?project_id="+trackingID, nil)
 		req = req.WithContext(auth.WithAuth(req.Context(), workspaceID, auth.RoleViewer))
@@ -33,10 +34,20 @@ func TestTrackingStatusFollowsProjectIngestion(t *testing.T) {
 		if recorder.Code != status || !strings.Contains(recorder.Body.String(), body) {
 			t.Fatalf("status=%d body=%s, want %d and %s", recorder.Code, recorder.Body.String(), status, body)
 		}
+		var result TrackingStatus
+		if status == http.StatusOK {
+			if err := json.Unmarshal(recorder.Body.Bytes(), &result); err != nil {
+				t.Fatalf("decode tracking status: %v", err)
+			}
+		}
+		return result
 	}
 	check(project.workspaceID, "", http.StatusBadRequest, "project_id is required")
 	check(other.workspaceID, project.trackingID, http.StatusNotFound, "")
-	check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":false`)
+	empty := check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":false`)
+	if !empty.Enabled || empty.LastPageViewAt != nil || empty.LastCustomEventAt != nil {
+		t.Fatalf("unexpected status for a new project: %+v", empty)
+	}
 	now := time.Now().UTC()
 	bot := seedEvent(t, project.trackingID, "bot", now, "/")
 	bot.Enrichment.IsBot = true
@@ -47,8 +58,48 @@ func TestTrackingStatusFollowsProjectIngestion(t *testing.T) {
 	if err := repo.Ingest(ctx, seedEvent(t, project.trackingID, "human", now, "/"), "example.com"); err != nil {
 		t.Fatal(err)
 	}
-	check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":true`)
-	check(other.workspaceID, other.trackingID, http.StatusOK, `"has_page_views":false`)
+	var receivedAt time.Time
+	if err := pool.QueryRow(ctx, `SELECT created_at FROM analytics_page_views WHERE project_id = $1 AND NOT is_bot`,
+		project.projectID).Scan(&receivedAt); err != nil {
+		t.Fatal(err)
+	}
+	received := check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":true`)
+	if received.LastPageViewAt == nil || !received.LastPageViewAt.Equal(receivedAt) {
+		t.Fatalf("unexpected page view receipt time: %v, want %v", received.LastPageViewAt, receivedAt)
+	}
+	savedEventAt := receivedAt.Add(3 * time.Second)
+	for _, fixture := range []struct {
+		at  time.Time
+		bot bool
+	}{
+		{receivedAt.Add(time.Second), false},
+		{savedEventAt, false},
+		{receivedAt.Add(4 * time.Second), true},
+	} {
+		if _, err := pool.Exec(ctx, `INSERT INTO analytics_events
+			(event_id, project_id, visitor_id, session_id, name, path, occurred_at, created_at, is_bot)
+			SELECT $2, project_id, visitor_id, session_id, 'signup_completed', '/', $3, $4, $5
+			FROM analytics_page_views WHERE project_id = $1 AND NOT is_bot`,
+			project.projectID, randomUUID(t), now, fixture.at, fixture.bot); err != nil {
+			t.Fatal(err)
+		}
+	}
+	latest := check(project.workspaceID, project.trackingID, http.StatusOK, `"has_page_views":true`)
+	if latest.LastCustomEventAt == nil || !latest.LastCustomEventAt.Equal(savedEventAt) {
+		t.Fatalf("unexpected custom event receipt time: %v, want %v", latest.LastCustomEventAt, savedEventAt)
+	}
+	check(other.workspaceID, project.trackingID, http.StatusNotFound, "")
+	otherStatus := check(other.workspaceID, other.trackingID, http.StatusOK, `"has_page_views":false`)
+	if otherStatus.LastPageViewAt != nil || otherStatus.LastCustomEventAt != nil {
+		t.Fatalf("another project exposed receipt times: %+v", otherStatus)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE analytics_projects SET enabled = FALSE WHERE id = $1`, project.projectID); err != nil {
+		t.Fatal(err)
+	}
+	disabled := check(project.workspaceID, project.trackingID, http.StatusOK, `"enabled":false`)
+	if !disabled.HasPageViews {
+		t.Fatal("disabling tracking should preserve previous receipt data")
+	}
 }
 
 // testDatabase connects to an isolated test database and applies all

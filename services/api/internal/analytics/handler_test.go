@@ -15,17 +15,16 @@ import (
 const testWorkspaceID = "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380b22"
 
 type stubRepository struct {
-	ingest       func(context.Context, Event, string) error
-	summary      func(context.Context, string, string, ReportRange, time.Time) (Summary, error)
-	traffic      func(context.Context, string, string, ReportRange, time.Time) ([]TrafficPoint, error)
-	topPages     func(context.Context, string, string, int, ReportRange, time.Time) ([]TopPage, error)
-	landing      func(context.Context, string, string, int, ReportRange, time.Time) ([]LandingPage, error)
-	utm          func(context.Context, string, string, ReportRange, time.Time) (UTMReport, error)
-	sources      func(context.Context, string, string, ReportRange, time.Time) ([]Source, error)
-	countries    func(context.Context, string, string, ReportRange, time.Time) ([]Country, error)
-	devices      func(context.Context, string, string, ReportRange, time.Time) (Devices, error)
-	realtime     func(context.Context, string, string) (Realtime, error)
-	hasPageViews func(context.Context, string, string) (bool, error)
+	ingest    func(context.Context, Event, string) error
+	summary   func(context.Context, string, string, ReportRange, time.Time) (Summary, error)
+	traffic   func(context.Context, string, string, ReportRange, time.Time) ([]TrafficPoint, error)
+	topPages  func(context.Context, string, string, int, ReportRange, time.Time) ([]TopPage, error)
+	landing   func(context.Context, string, string, int, ReportRange, time.Time) ([]LandingPage, error)
+	utm       func(context.Context, string, string, ReportRange, time.Time) (UTMReport, error)
+	sources   func(context.Context, string, string, ReportRange, time.Time) ([]Source, error)
+	countries func(context.Context, string, string, ReportRange, time.Time) ([]Country, error)
+	devices   func(context.Context, string, string, ReportRange, time.Time) (Devices, error)
+	realtime  func(context.Context, string, string) (Realtime, error)
 }
 
 func (stub *stubRepository) Ingest(ctx context.Context, event Event, originHost string) error {
@@ -74,8 +73,8 @@ func (stub *stubRepository) Realtime(ctx context.Context, workspaceID, trackingI
 	return stub.realtime(ctx, workspaceID, trackingID)
 }
 
-func (stub *stubRepository) HasPageViews(ctx context.Context, workspaceID, trackingID string) (bool, error) {
-	return stub.hasPageViews(ctx, workspaceID, trackingID)
+func (stub *stubRepository) TrackingStatus(context.Context, string, string) (TrackingStatus, error) {
+	return TrackingStatus{}, nil
 }
 
 func TestIngestAcceptsValidPageView(t *testing.T) {
