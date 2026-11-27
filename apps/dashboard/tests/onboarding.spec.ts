@@ -194,8 +194,8 @@ test("a copied report link restores its filters", async ({ page, context, baseUR
 
   await page.goto("/countries?days=7");
   await page.getByLabel("Campaign").fill("Email launch");
-  await page.getByLabel("Country", { exact: true }).selectOption("ET");
-  await page.getByLabel("Device", { exact: true }).selectOption("mobile");
+  await page.getByRole("combobox", { name: "Country", exact: true }).selectOption("ET");
+  await page.getByRole("combobox", { name: "Device", exact: true }).selectOption("mobile");
   await page.getByRole("button", { name: "Apply filters" }).click();
   await expect(page.getByRole("cell", { name: "17", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Copy report link" }).click();
@@ -205,8 +205,8 @@ test("a copied report link restores its filters", async ({ page, context, baseUR
   await page.goto(link);
   await expect(page.getByRole("cell", { name: "17", exact: true })).toBeVisible();
   await expect(page.getByLabel("Campaign")).toHaveValue("Email launch");
-  await expect(page.getByLabel("Country", { exact: true })).toHaveValue("ET");
-  await expect(page.getByLabel("Device", { exact: true })).toHaveValue("mobile");
+  await expect(page.getByRole("combobox", { name: "Country", exact: true })).toHaveValue("ET");
+  await expect(page.getByRole("combobox", { name: "Device", exact: true })).toHaveValue("mobile");
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("cell", { name: "17", exact: true })).toHaveCount(0);
   await expect(page.getByLabel("Campaign")).toHaveValue("");
