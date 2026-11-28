@@ -110,23 +110,28 @@ func (handler *FunnelHandler) Report(w http.ResponseWriter, r *http.Request) {
 }
 
 func (handler *FunnelHandler) project(w http.ResponseWriter, r *http.Request) (projectRef, bool) {
+	project, _, ok := resolveReportProject(w, r, handler.repository)
+	return project, ok
+}
+
+func resolveReportProject(w http.ResponseWriter, r *http.Request, repository *PostgresRepository) (projectRef, string, bool) {
 	workspace, ok := auth.WorkspaceFromContext(r.Context())
 	if !ok {
 		writeError(w, http.StatusUnauthorized, "authentication required")
-		return projectRef{}, false
+		return projectRef{}, "", false
 	}
 	trackingID := strings.TrimSpace(r.URL.Query().Get("project_id"))
 	if trackingID == "" {
 		writeError(w, http.StatusBadRequest, "project_id is required")
-		return projectRef{}, false
+		return projectRef{}, "", false
 	}
-	project, err := handler.repository.resolveProject(r.Context(), workspace, trackingID)
+	project, err := repository.resolveProject(r.Context(), workspace, trackingID)
 	if err != nil {
-		writeFunnelError(w, "load funnel project", err)
-		return projectRef{}, false
+		writeQueryError(w, "load report project", err)
+		return projectRef{}, "", false
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	return project, true
+	return project, trackingID, true
 }
 
 func readFunnelID(w http.ResponseWriter, r *http.Request) (string, bool) {

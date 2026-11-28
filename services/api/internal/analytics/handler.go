@@ -31,7 +31,7 @@ func (handler *Handler) UseVercelGeolocation() {
 
 func (handler *Handler) Ingest(w http.ResponseWriter, r *http.Request) {
 	var event Event
-	if err := decodeEvent(w, r, &event); err != nil {
+	if err := decodeAnalyticsBody(w, r, &event); err != nil {
 		metrics.AddIngested("invalid")
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -355,7 +355,7 @@ func writeQueryError(w http.ResponseWriter, action string, err error) {
 	}
 }
 
-func decodeEvent(w http.ResponseWriter, r *http.Request, target *Event) error {
+func decodeAnalyticsBody(w http.ResponseWriter, r *http.Request, target any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()

@@ -183,6 +183,11 @@ func main() {
 	mux.HandleFunc("PUT /v1/analytics/funnels/{funnel_id}", writeAuth(funnelHandler.Update))
 	mux.HandleFunc("DELETE /v1/analytics/funnels/{funnel_id}", writeAuth(funnelHandler.Delete))
 	mux.HandleFunc("GET /v1/analytics/funnels/{funnel_id}/report", readAuth(funnelHandler.Report))
+	savedReportHandler := analytics.NewSavedReportHandler(db.Pool)
+	mux.HandleFunc("GET /v1/analytics/saved-reports", readAuth(savedReportHandler.List))
+	mux.HandleFunc("POST /v1/analytics/saved-reports", writeAuth(savedReportHandler.Create))
+	mux.HandleFunc("PUT /v1/analytics/saved-reports/{report_id}", writeAuth(savedReportHandler.Update))
+	mux.HandleFunc("DELETE /v1/analytics/saved-reports/{report_id}", writeAuth(savedReportHandler.Delete))
 	mux.HandleFunc("POST /v1/workspaces/bootstrap", workspaceHandler.Bootstrap)
 	mux.HandleFunc("POST /v1/workspaces/keys", writeAuth(workspaceHandler.CreateKey))
 

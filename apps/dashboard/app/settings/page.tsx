@@ -47,7 +47,7 @@ export default function SettingsPage() {
 
   return (
     <div className="page-content space-y-7">
-      <ReportHeader title="Settings" showDateRange={false} />
+      <ReportHeader title="Settings" showDateRange={false} showSaveReport={false} />
       {selectedProject && (
         <div className="grid max-w-6xl items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <GeneralSettings

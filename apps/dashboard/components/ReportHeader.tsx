@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
+import { useAuth } from "@/lib/auth-context";
 import { useProject } from "@/lib/project-context";
 import DateRangeSelector from "@/components/DateRangeSelector";
 import ReportFiltersForm from "@/components/ReportFiltersForm";
@@ -14,33 +16,39 @@ interface ReportHeaderProps {
   description?: string;
   showDateRange?: boolean;
   showFilters?: boolean;
+  showSaveReport?: boolean;
   linkParams?: Record<string, string>;
 }
 
 export default function ReportHeader({
-  title, description, showDateRange = true, showFilters = false, linkParams,
+  title, description, showDateRange = true, showFilters = false, showSaveReport = true, linkParams,
 }: ReportHeaderProps) {
+  const pathname = usePathname();
+  const { selectedMembership, usingEnvKey } = useAuth();
   const { selectedProject, presetDays, customRange, filters, setFilters, loading, error } = useProject();
   const [copyResult, setCopyResult] = useState<{ url: string; copied: boolean } | null>(null);
+  const canSave = showSaveReport && (usingEnvKey || selectedMembership?.role === "owner" || selectedMembership?.role === "admin");
+  const actionClass = "rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted";
   const params = new URLSearchParams(linkParams);
   if (selectedProject) params.set("project", selectedProject.tracking_id);
-  if (customRange) {
-    params.set("start", customRange.start);
-    params.set("end", customRange.end);
-  } else {
-    params.set("days", String(presetDays));
+  if (showDateRange) {
+    if (customRange) {
+      params.set("start", customRange.start);
+      params.set("end", customRange.end);
+    } else {
+      params.set("days", String(presetDays));
+    }
   }
   if (showFilters) writeReportFilters(params, filters);
-  const query = params.toString();
+  const reportPath = `${pathname}?${params}`;
 
   async function copyReportLink() {
-    const url = new URL(window.location.pathname, window.location.origin);
-    url.search = query;
+    const url = new URL(reportPath, window.location.origin);
     try {
       await navigator.clipboard.writeText(url.href);
-      setCopyResult({ url: query, copied: true });
+      setCopyResult({ url: reportPath, copied: true });
     } catch {
-      setCopyResult({ url: query, copied: false });
+      setCopyResult({ url: reportPath, copied: false });
     }
   }
 
@@ -57,24 +65,35 @@ export default function ReportHeader({
       <PageHeader
         title={title}
         description={description ?? (loading ? "Loading project…" : context)}
-        actions={!loading && selectedProject && showDateRange ? (
+        actions={!loading && selectedProject && (showDateRange || canSave) ? (
           <>
-            <DateRangeSelector />
-            <div className="flex flex-col gap-1">
+            {showDateRange && <DateRangeSelector />}
+            {showDateRange && (
               <button
                 type="button"
                 onClick={copyReportLink}
-                className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted"
+                className={actionClass}
               >
                 Copy report link
               </button>
-              <span role="status" className="text-xs text-muted-foreground">
-                {copyResult?.url === query && (copyResult.copied ? "Link copied" : "Couldn’t copy the link")}
-              </span>
-            </div>
+            )}
+            {canSave && (
+              <Link
+                className={actionClass}
+                href={{
+                  pathname: "/saved-reports",
+                  query: { project: selectedProject.tracking_id, view: reportPath },
+                }}
+              >
+                Save report
+              </Link>
+            )}
           </>
         ) : undefined}
       />
+      <p role="status" className="text-xs text-muted-foreground empty:sr-only">
+        {copyResult?.url === reportPath && (copyResult.copied ? "Link copied" : "Couldn’t copy the link")}
+      </p>
 
       {!loading && selectedProject && showFilters && <ReportFiltersForm filters={filters} onApply={setFilters} />}
 

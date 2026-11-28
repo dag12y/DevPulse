@@ -7,7 +7,9 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Logo from "@/components/ui/Logo";
 import { useAuth } from "@/lib/auth-context";
 
-const navItems: { href: string; label: string; icon: ReactNode }[] = [
+type NavItem = { href: string; label: string; icon: ReactNode };
+
+const reportNavItems: NavItem[] = [
   {
     href: "/",
     label: "Overview",
@@ -99,6 +101,18 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
     ),
   },
   {
+    href: "/saved-reports",
+    label: "Saved reports",
+    icon: (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="h-4 w-4 shrink-0">
+        <path d="M6 4h12v17l-6-4-6 4z" />
+      </svg>
+    ),
+  },
+];
+
+const workspaceNavItems: NavItem[] = [
+  {
     href: "/projects",
     label: "Projects",
     icon: (
@@ -129,8 +143,8 @@ const navItems: { href: string; label: string; icon: ReactNode }[] = [
 ];
 
 const navGroups = [
-  { label: "Reports", items: navItems.slice(0, 9) },
-  { label: "Workspace", items: navItems.slice(9) },
+  { label: "Reports", items: reportNavItems },
+  { label: "Workspace", items: workspaceNavItems },
 ];
 
 function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
