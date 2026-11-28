@@ -4,53 +4,56 @@
 
 :root {
   color-scheme: light;
-  --background: #f5f6f0;
-  --foreground: #182820;
-  --card: #fdfefa;
-  --primary: #254c39;
-  --primary-foreground: #f7faee;
-  --secondary: #ebeee4;
-  --secondary-foreground: #21372a;
-  --muted: #e7eadf;
-  --muted-foreground: #57665c;
-  --accent: #d9eeaa;
-  --accent-foreground: #25391f;
-  --destructive: #a62932;
-  --destructive-foreground: #fff7f7;
-  --border: #dce3d6;
-  --input: #f7f9f3;
-  --ring: #638654;
-  --rail: #162a22;
-  --rail-border: #3a4a40;
-  --rail-text: #f0f6e9;
-  --rail-muted: #aebfb1;
-  --signal: #d7edaa;
-  --chart-views: #397455;
-  --chart-visitors: #697e3b;
+  --background: #f7f8fc;
+  --foreground: #192338;
+  --card: #ffffff;
+  --primary: #345ce5;
+  --primary-foreground: #ffffff;
+  --secondary: #f0f3fa;
+  --secondary-foreground: #34415d;
+  --muted: #edf0f7;
+  --muted-foreground: #66728a;
+  --accent: #e9efff;
+  --accent-foreground: #294ec7;
+  --destructive: #c13751;
+  --destructive-foreground: #ffffff;
+  --border: #e3e8f1;
+  --input: #ffffff;
+  --ring: #5276ef;
+  --rail: #ffffff;
+  --rail-border: #e3e8f1;
+  --rail-text: #202d47;
+  --rail-muted: #68758e;
+  --signal: #345ce5;
+  --chart-views: #4169ed;
+  --chart-visitors: #9baff7;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #121f19;
-  --foreground: #f0f5e8;
-  --card: #1b2b22;
-  --primary: #d7edaa;
-  --primary-foreground: #23351d;
-  --secondary: #2a3d31;
-  --secondary-foreground: #edf4e8;
-  --muted: #26392d;
-  --muted-foreground: #b2c4b6;
-  --accent: #3b5239;
-  --accent-foreground: #e6f4ce;
-  --destructive: #ff9b9d;
-  --destructive-foreground: #411c1d;
-  --border: #35483a;
-  --input: #202f25;
-  --ring: #b5d085;
-  --rail: #102019;
-  --rail-border: #35483a;
-  --chart-views: #9bd5a9;
-  --chart-visitors: #dae493;
+  --background: #101522;
+  --foreground: #e6ebf5;
+  --card: #181f30;
+  --primary: #94adff;
+  --primary-foreground: #121e40;
+  --secondary: #222c40;
+  --secondary-foreground: #dbe5ff;
+  --muted: #252f44;
+  --muted-foreground: #a0adc5;
+  --accent: #25375d;
+  --accent-foreground: #b7c9ff;
+  --destructive: #ff93a5;
+  --destructive-foreground: #431624;
+  --border: #2c364b;
+  --input: #151d2d;
+  --ring: #94adff;
+  --rail: #141b2b;
+  --rail-border: #2c364b;
+  --rail-text: #e6ebf5;
+  --rail-muted: #a0adc5;
+  --signal: #7697ff;
+  --chart-views: #8aa5ff;
+  --chart-visitors: #546aab;
 }
 
 @theme inline {
@@ -89,7 +92,7 @@ body {
 
 ::selection {
   background: var(--signal);
-  color: #182820;
+  color: #ffffff;
 }
 
 :focus-visible {
@@ -100,7 +103,7 @@ body {
 @layer components {
   .page-content {
     width: 100%;
-    max-width: 100rem;
+    max-width: 92rem;
     margin-inline: auto;
     padding: clamp(1rem, 3.4vw, 3rem);
   }
@@ -123,7 +126,7 @@ body {
     padding: 0.3rem 0.75rem 0.3rem 0;
     color: var(--foreground);
     font-size: 0.8rem;
-    font-weight: 750;
+    font-weight: 600;
     text-overflow: ellipsis;
     cursor: pointer;
   }
@@ -135,21 +138,21 @@ body {
 
   .section-heading {
     color: var(--foreground);
-    font-size: 1.125rem;
-    font-weight: 800;
+    font-size: 1rem;
+    font-weight: 650;
     letter-spacing: -0.03em;
   }
 
   .auth-pattern {
     background-image:
-      radial-gradient(ellipse at 76% 22%, #6a8a55 0%, transparent 52%),
-      linear-gradient(145deg, #263e2f, #142820 68%);
+      radial-gradient(ellipse at 76% 22%, #476be0 0%, transparent 52%),
+      linear-gradient(145deg, #182e65, #101b38 68%);
   }
 
   .auth-pattern-grid {
     background-image:
-      linear-gradient(to right, #c5e1a92d 1px, transparent 1px),
-      linear-gradient(to bottom, #c5e1a92d 1px, transparent 1px);
+      linear-gradient(to right, #b4c7ff20 1px, transparent 1px),
+      linear-gradient(to bottom, #b4c7ff20 1px, transparent 1px);
     background-size: 2.75rem 2.75rem;
     mask-image: linear-gradient(128deg, transparent 12%, #000 81%);
   }

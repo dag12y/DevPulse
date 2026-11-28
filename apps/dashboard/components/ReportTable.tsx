@@ -116,7 +116,7 @@ export default function ReportTable<T>({
             type="button"
             onClick={() => downloadCSV(exportFilename, toCSV(columns, sorted))}
             disabled={sorted.length === 0}
-            className="rounded-lg border border-border px-3 py-2 text-sm font-bold text-foreground hover:bg-secondary disabled:opacity-50"
+            className="rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary disabled:opacity-50"
           >
             Export CSV
           </button>
@@ -126,7 +126,7 @@ export default function ReportTable<T>({
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
-            <tr className="bg-secondary text-left text-xs font-extrabold text-muted-foreground">
+            <tr className="bg-secondary/60 text-left text-xs font-semibold text-muted-foreground">
               {columns.map((column) => (
                 <th
                   key={column.key}
@@ -158,7 +158,7 @@ export default function ReportTable<T>({
                 {columns.map((column) => (
                   <td
                     key={column.key}
-                    className={`px-3 py-3 ${column.numeric ? "text-right text-muted-foreground tabular-nums" : "font-semibold text-foreground"}`}
+                    className={`px-3 py-4 ${column.numeric ? "text-right text-muted-foreground tabular-nums" : "font-semibold text-foreground"}`}
                   >
                     {column.render ? column.render(row) : formatCell(column.value(row))}
                   </td>

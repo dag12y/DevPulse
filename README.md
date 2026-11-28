@@ -19,9 +19,7 @@ Working end to end on `main`:
 Requirements: Node.js + pnpm, Go, Docker + Docker Compose.
 
 ```bash
-cp .env.example .env
-docker compose up -d          # postgres + api (http://localhost:5000)
-pnpm dev                      # dashboard at http://localhost:3000
+npm run dev                  # builds tracker, starts backend, then dashboard
 ```
 
 Create your first account in the dashboard (**Register**), or via the API:
@@ -73,6 +71,8 @@ pnpm --filter dashboard lint && pnpm --filter dashboard build
 pnpm --filter dashboard exec playwright install chromium
 pnpm --filter dashboard test:e2e
 ```
+
+For a live onboarding check, start the local stack on port 3000, set `DEMO_EMAIL` and `DEMO_PASSWORD` for a verified development account, and run `node apps/dashboard/scripts/demo.mjs`. The check creates a labeled sample project, loads its tracker in Chromium, and verifies six page views on the overview. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE` to use a system Chromium installation.
 
 Pushes to `main` run all of this in GitHub Actions (`.github/workflows/ci.yml`).
 

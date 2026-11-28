@@ -130,6 +130,9 @@ function TrackingStatus({ trackingId }: { trackingId: string }) {
       <p role="status" aria-label="Tracking diagnostics" className="rounded-lg bg-secondary p-3 text-sm font-semibold text-foreground">
         {status}
       </p>
+      {activity?.has_page_views && (
+        <Link className="inline-block rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" href={`/?project=${encodeURIComponent(trackingId)}`}>View your first report</Link>
+      )}
       {activity && (
         <dl className="space-y-2 text-sm">
           <div>

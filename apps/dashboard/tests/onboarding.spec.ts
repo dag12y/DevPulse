@@ -163,9 +163,7 @@ test("create a project and confirm its tracker receives a page view", async ({ p
   await page.getByRole("button", { name: "New project" }).click();
   await page.getByLabel("Name", { exact: true }).fill(project.name);
   await page.getByRole("button", { name: "Create project" }).click();
-  await expect(page.getByRole("heading", { name: project.name })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Selected", exact: true })).toBeDisabled();
-  await page.getByRole("main").getByRole("link", { name: "Install", exact: true }).click();
+  await expect(page).toHaveURL(/\/install\?/);
   const diagnostics = page.getByRole("status", { name: "Tracking diagnostics" });
   await expect(diagnostics).toContainText("Waiting for a page view");
   hasPageViews = true;

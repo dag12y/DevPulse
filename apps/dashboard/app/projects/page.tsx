@@ -143,7 +143,7 @@ function NewProjectForm({ onCreated, onCancel }: { onCreated: (trackingId: strin
 }
 
 export default function ProjectsPage() {
-  const { projects, selectedTrackingId, selectProject, refresh } = useProject();
+  const { projects, selectedTrackingId, selectProject } = useProject();
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
@@ -190,7 +190,7 @@ export default function ProjectsPage() {
             setShowForm(false);
             clearFilters();
             selectProject(trackingId);
-            refresh();
+            window.location.assign(new URL(`/install?project=${encodeURIComponent(trackingId)}`, window.location.origin));
           }}
         />
       )}

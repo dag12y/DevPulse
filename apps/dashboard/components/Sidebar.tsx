@@ -152,7 +152,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
     <nav aria-label="Analytics reports" className="flex-1 space-y-6">
       {navGroups.map((group) => (
         <div key={group.label}>
-          <p className="mb-2 px-3 text-[10px] font-extrabold tracking-[0.16em] text-rail-muted uppercase">{group.label}</p>
+          <p className="mb-2 px-3 text-xs font-semibold tracking-[0.08em] text-rail-muted uppercase">{group.label}</p>
           <ul className="space-y-0.5">
             {group.items.map((item) => {
               const isActive = pathname === item.href;
@@ -162,8 +162,8 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
                     onClick={onNavigate}
-                    className={`flex min-h-9 items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-bold transition-colors focus-visible:outline-signal ${
-                      isActive ? "bg-signal text-[#22351c]" : "text-rail-muted hover:bg-white/7 hover:text-rail-text"
+                    className={`flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-signal ${
+                      isActive ? "bg-accent text-accent-foreground shadow-sm" : "text-rail-muted hover:bg-secondary hover:text-rail-text"
                     }`}
                   >
                     {item.icon}
@@ -197,7 +197,7 @@ function AccountSection({ onNavigate }: { onNavigate?: () => void }) {
         className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1 py-1 text-rail-text focus-visible:outline-signal"
         title={user.email}
       >
-        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-white/10 text-xs font-extrabold text-signal">
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-accent text-xs font-extrabold text-signal">
           {user.email.slice(0, 2).toUpperCase()}
         </span>
         <span className="min-w-0">
@@ -210,7 +210,7 @@ function AccountSection({ onNavigate }: { onNavigate?: () => void }) {
         onClick={() => void logout()}
         aria-label="Sign out"
         title="Sign out"
-        className="grid size-8 shrink-0 place-items-center rounded-md text-rail-muted transition hover:bg-white/10 hover:text-rail-text focus-visible:outline-signal"
+        className="grid size-8 shrink-0 place-items-center rounded-md text-rail-muted transition hover:bg-secondary hover:text-rail-text focus-visible:outline-signal"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
           <path d="M11 4H5v16h6m4-12 4 4-4 4m4-4H9" />
@@ -260,8 +260,8 @@ export default function Sidebar() {
         </div>
       </dialog>
 
-      <aside className="sticky top-0 hidden h-dvh w-[13rem] shrink-0 flex-col overflow-y-auto border-r border-rail-border bg-rail px-4 py-5 text-rail-text md:flex lg:w-[14rem] lg:px-5">
-        <Link href="/" aria-label="DevPulse home" className="mb-9 self-start rounded-lg px-1 focus-visible:outline-signal"><Logo /></Link>
+      <aside className="sticky top-0 hidden h-dvh w-[15rem] shrink-0 flex-col overflow-y-auto border-r border-rail-border bg-rail px-4 py-5 text-rail-text md:flex lg:w-[15rem] lg:px-5">
+        <Link href="/" aria-label="DevPulse home" className="mb-10 self-start rounded-lg px-1 focus-visible:outline-signal"><Logo /></Link>
         <NavLinks pathname={pathname} />
         <div className="mt-5 border-t border-rail-border pt-3"><AccountSection /></div>
       </aside>

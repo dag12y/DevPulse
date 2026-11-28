@@ -79,24 +79,24 @@ export default function OverviewPage() {
     <div className="page-content space-y-7">
       <ReportHeader title="Overview" />
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-border bg-border sm:grid-cols-3 xl:grid-cols-5 [&>div:last-child]:col-span-2 sm:[&>div:last-child]:col-span-1">
+      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-5 [&>div:last-child]:col-span-2 sm:[&>div:last-child]:col-span-1">
         {metrics.map(({ label, value, change, detail }) => (
-          <div key={label} className="min-w-0 bg-card px-4 py-4 sm:px-5 sm:py-5">
+          <div key={label} className="min-w-0 rounded-xl border border-border bg-card px-4 py-5 shadow-sm sm:px-5 sm:py-6">
             <dt className="text-xs font-bold text-muted-foreground sm:text-sm">{label}</dt>
-            <dd className="mt-2 text-[clamp(1.55rem,3vw,2.55rem)] leading-none font-extrabold tracking-[-0.075em] text-foreground tabular-nums">
+            <dd className="mt-2 text-[clamp(1.55rem,3vw,2.55rem)] leading-none font-semibold tracking-[-0.04em] text-foreground tabular-nums">
               {typeof value === "number" ? value.toLocaleString() : value}
             </dd>
             {change != null ? (
-              <dd className={`mt-3 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${change >= 0 ? "bg-accent text-accent-foreground" : "bg-destructive/10 text-destructive"}`}>
+              <dd className={`mt-3 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums ${change >= 0 ? "bg-accent text-accent-foreground" : "bg-destructive/10 text-destructive"}`}>
                 <span aria-hidden="true">{change >= 0 ? "↗" : "↘"}</span>
                 {formatPoints(change)}% vs prior
               </dd>
-            ) : detail && <dd className="mt-3 text-[11px] font-bold text-muted-foreground tabular-nums">{detail}</dd>}
+            ) : detail && <dd className="mt-3 text-xs font-medium text-muted-foreground tabular-nums">{detail}</dd>}
           </div>
         ))}
       </dl>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2.25fr)_minmax(14rem,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,2.25fr)_minmax(14rem,1fr)]">
         <TrafficChart data={traffic} days={days} />
         <AudienceCard fresh={summary?.new_visitors ?? 0} returning={summary?.returning_visitors ?? 0} />
       </div>
@@ -135,7 +135,7 @@ function AudienceCard({ fresh, returning }: { fresh: number; returning: number }
           style={total ? { background: `conic-gradient(var(--chart-views) 0 ${share}%, var(--chart-visitors) ${share}% 100%)` } : undefined}
         >
           <div className="grid size-[78%] place-content-center rounded-full bg-card text-center">
-            <span className="text-3xl font-extrabold tracking-[-0.075em] tabular-nums">{total.toLocaleString()}</span>
+            <span className="text-3xl font-semibold tracking-[-0.04em] tabular-nums">{total.toLocaleString()}</span>
             <span className="text-xs font-bold text-muted-foreground">Visitors</span>
           </div>
         </div>
